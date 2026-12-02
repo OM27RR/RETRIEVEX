@@ -1,4 +1,4 @@
-"""Advanced retrievers: Self-Query, Multi-Query, RAG-Fusion, Conditional HyDE, Parent-Doc, Compression."""
+"""Advanced retrievers: Single-call QueryPlan (Self-Query + RAG-Fusion + HyDE), Child-First Rerank, Parent-Doc."""
 
 from __future__ import annotations
 
@@ -13,7 +13,13 @@ from src.retrievers.base import HybridEnsembleRetriever, _doc_key
 from src.retrievers.reranker import CrossEncoderReranker
 
 
-_EXACT_ID_RE = re.compile(r"\b(?:EMP|CR|PRJ|EM|SL|TXN|PAY|STR|INC|CH|U)-\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b", re.I)
+_EXACT_ID_RE = re.compile(
+    r"\b(?:EMP|CR|PRJ|EM|SL|TXN|PAY|STR|INC|CH|U)-\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b",
+    re.I,
+)
+_FILENAME_RE = re.compile(r"\b([A-Za-z0-9_.-]+\.(?:pdf|docx|md|txt))\b", re.I)
+_EMAIL_ID_RE = re.compile(r"\b(EM-\d{4})\b", re.I)
+_SLACK_ID_RE = re.compile(r"\b(SL-\d{4})\b", re.I)
 
 
 class SelfQueryMetadata(BaseModel):
@@ -31,13 +37,33 @@ class SelfQueryMetadata(BaseModel):
         default=None,
         description="Employee ID if specifically filtering by sender, e.g. 'EMP-020'.",
     )
+    filename: Optional[str] = Field(
+        default=None,
+        description="Exact filename if the user named a specific document/attachment.",
+    )
+
+
+class QueryPlan(BaseModel):
+    """Unified single-call plan for Self-Query, RAG-Fusion rewrites, and Conditional HyDE."""
+
+    source_type: Optional[Literal["document", "email", "slack", "email_attachment"]] = None
+    channel_name: Optional[str] = None
+    emp_id: Optional[str] = None
+    rewrites: List[str] = Field(
+        default_factory=list,
+        description="2 concise alternative search queries covering policy, ops, and comms angles.",
+    )
+    hyde_excerpt: Optional[str] = Field(
+        default=None,
+        description="2-sentence hypothetical policy/SOP excerpt if conceptual; null if exact IDs exist.",
+    )
 
 
 class MultiQueryOutput(BaseModel):
     """Alternative search perspectives for RAG-Fusion."""
 
     queries: List[str] = Field(
-        description="3 distinct search queries covering policy, operations, and communications angles."
+        description="2-3 distinct search queries covering policy, operations, and communications angles."
     )
 
 
@@ -59,12 +85,28 @@ def build_chroma_filter(meta_obj: SelfQueryMetadata) -> Optional[Dict[str, Any]]
         clauses.append({"channel_name": ch})
     if meta_obj.emp_id:
         clauses.append({"emp_id": meta_obj.emp_id.upper()})
+    if meta_obj.filename:
+        clauses.append({"filename": meta_obj.filename})
 
     if not clauses:
         return None
     if len(clauses) == 1:
         return clauses[0]
     return {"$and": clauses}
+
+
+def extract_deterministic_filter(query: str) -> Optional[Dict[str, Any]]:
+    """Detect explicit filenames or exact EM-/SL- IDs without needing an LLM call."""
+    fname_match = _FILENAME_RE.search(query)
+    if fname_match:
+        return {"filename": fname_match.group(1)}
+    em_match = _EMAIL_ID_RE.search(query)
+    if em_match:
+        return {"email_id": em_match.group(1).upper()}
+    sl_match = _SLACK_ID_RE.search(query)
+    if sl_match:
+        return {"message_id": sl_match.group(1).upper()}
+    return None
 
 
 def reciprocal_rank_fusion(
@@ -96,12 +138,14 @@ def reciprocal_rank_fusion(
 
 
 def should_use_hyde(query: str) -> bool:
-    """Apply HyDE only for conceptual/policy queries without exact enterprise IDs or IPs."""
-    return not bool(_EXACT_ID_RE.search(query))
+    """Apply HyDE only for conceptual/policy queries without exact enterprise IDs, filenames, or IPs."""
+    if _EXACT_ID_RE.search(query) or _FILENAME_RE.search(query):
+        return False
+    return True
 
 
 class AdvancedMWIRetriever:
-    """Full advanced retrieval pipeline: Self-Query + RAG-Fusion + Conditional HyDE + Parent-Doc + Rerank."""
+    """Fast & high-precision pipeline: Single-call QueryPlan + Batched Hybrid/Fusion/HyDE + Child-First Rerank + Parent-Doc."""
 
     def __init__(
         self,
@@ -115,57 +159,75 @@ class AdvancedMWIRetriever:
         self.llm = llm
         self.reranker = reranker or CrossEncoderReranker()
 
-    def extract_self_query_filter(self, query: str) -> Optional[Dict[str, Any]]:
-        """Infer metadata filter from query using LLM structured output."""
-        if self.llm is None:
-            return None
-        try:
-            structured = self.llm.with_structured_output(SelfQueryMetadata)
-            parsed = structured.invoke(
-                "Extract metadata filters ONLY if the user explicitly asks to restrict to a source "
-                "(document/email/slack), a Slack channel (#...), or an employee ID (EMP-...). "
-                "Otherwise leave fields null.\n\nQuery: " + query
-            )
-            return build_chroma_filter(parsed)
-        except Exception:
-            return None
+    def plan_query(
+        self,
+        query: str,
+        use_self_query: bool = True,
+        use_rag_fusion: bool = True,
+        use_hyde: bool = True,
+    ) -> Dict[str, Any]:
+        """Execute Self-Query + Multi-Query + Conditional HyDE in at most ONE LLM call."""
+        det_filter = extract_deterministic_filter(query) if use_self_query else None
+        if det_filter is not None:
+            return {
+                "filter": det_filter,
+                "queries": [query],
+                "hyde_passage": None,
+                "planner_mode": "deterministic_exact",
+            }
 
-    def generate_multi_queries(self, query: str) -> List[str]:
-        """Generate 3 alternative search formulations alongside the original query."""
-        if self.llm is None:
-            return [query]
-        try:
-            structured = self.llm.with_structured_output(MultiQueryOutput)
-            res = structured.invoke(
-                "Rewrite this enterprise investigation query into 3 diverse search queries "
-                "covering formal company policies, engineering/ops terms, and internal comms. "
-                "Keep any exact IDs (EMP-, CR-, PRJ-, EM-, SL-) intact.\n\nQuery: " + query
-            )
-            unique = [query]
-            for q in res.queries:
-                q_clean = q.strip()
-                if q_clean and q_clean not in unique:
-                    unique.append(q_clean)
-            return unique[:4]
-        except Exception:
-            return [query]
+        if self.llm is None or (not use_self_query and not use_rag_fusion and not use_hyde):
+            return {
+                "filter": None,
+                "queries": [query],
+                "hyde_passage": None,
+                "planner_mode": "none",
+            }
 
-    def generate_hyde_passage(self, query: str) -> Optional[str]:
-        """Generate a short hypothetical policy/SOP excerpt for dense vector search."""
-        if self.llm is None or not should_use_hyde(query):
-            return None
+        allow_hyde = use_hyde and should_use_hyde(query)
         try:
-            msg = self.llm.invoke(
-                "Write a concise 3-sentence internal company policy or incident postmortem excerpt "
-                "that would directly answer the question below. Do not invent specific employee IDs "
-                "or timestamps.\n\nQuestion: " + query
+            structured = self.llm.with_structured_output(QueryPlan)
+            plan = structured.invoke(
+                "Plan retrieval for this Media Wave Interactive (MWI) enterprise query.\n"
+                "- Set source_type/channel_name/emp_id ONLY if explicitly requested; else null.\n"
+                f"- Provide {'2 concise search rewrites keeping any IDs intact' if use_rag_fusion else 'an empty rewrites list'}.\n"
+                f"- {'Provide a 2-sentence hypothetical policy/postmortem excerpt in hyde_excerpt (no fake IDs)' if allow_hyde else 'Set hyde_excerpt to null'}.\n\n"
+                f"Query: {query}"
             )
-            return str(msg.content).strip() or None
+            flt = (
+                build_chroma_filter(
+                    SelfQueryMetadata(
+                        source_type=plan.source_type,
+                        channel_name=plan.channel_name,
+                        emp_id=plan.emp_id,
+                    )
+                )
+                if use_self_query
+                else None
+            )
+            queries = [query]
+            if use_rag_fusion:
+                for q in plan.rewrites:
+                    q_clean = q.strip()
+                    if q_clean and q_clean not in queries:
+                        queries.append(q_clean)
+            hyde_text = plan.hyde_excerpt.strip() if (allow_hyde and plan.hyde_excerpt) else None
+            return {
+                "filter": flt,
+                "queries": queries[:3],
+                "hyde_passage": hyde_text,
+                "planner_mode": "unified_llm_plan",
+            }
         except Exception:
-            return None
+            return {
+                "filter": None,
+                "queries": [query],
+                "hyde_passage": None,
+                "planner_mode": "fallback",
+            }
 
     def expand_to_parents(self, child_docs: List[Document]) -> List[Document]:
-        """Map matched child chunks back to full parent documents while preserving child scores."""
+        """Map matched child chunks back to full parent documents while preserving scores."""
         seen_parents = set()
         expanded: List[Document] = []
         for child in child_docs:
@@ -211,7 +273,7 @@ class AdvancedMWIRetriever:
     def retrieve(
         self,
         query: str,
-        top_n: int = 6,
+        top_n: int = 3,
         use_self_query: bool = True,
         use_rag_fusion: bool = True,
         use_hyde: bool = True,
@@ -220,40 +282,92 @@ class AdvancedMWIRetriever:
         use_compression: bool = False,
         use_mmr: bool = False,
         rerank_min_score: float = 0.0,
+        rerank_relative_threshold: float = 0.45,
     ) -> Dict[str, Any]:
-        """Execute the configurable advanced retrieval pipeline and return docs + trace."""
-        metadata_filter = self.extract_self_query_filter(query) if use_self_query else None
-        queries = self.generate_multi_queries(query) if use_rag_fusion else [query]
+        """Execute fast, high-precision retrieval: Single-call QueryPlan -> Batched Fusion -> Child Rerank -> Parent-Doc."""
+        plan = self.plan_query(
+            query=query,
+            use_self_query=use_self_query,
+            use_rag_fusion=use_rag_fusion,
+            use_hyde=use_hyde,
+        )
+        metadata_filter = plan["filter"]
+        queries = plan["queries"]
+        hyde_passage = plan["hyde_passage"]
 
-        ranked_lists: List[List[Document]] = []
-        weights: List[float] = []
-        for idx, q in enumerate(queries):
-            ranked_lists.append(
-                self.hybrid.retrieve(query=q, k=15, filter=metadata_filter, use_mmr=use_mmr)
+        # Batch dense embeddings for all RAG-Fusion queries + optional HyDE in ONE API call
+        all_dense_texts = list(queries) + ([hyde_passage] if hyde_passage else [])
+        if use_mmr:
+            ranked_lists = [
+                self.hybrid.retrieve(query=q, k=12, filter=metadata_filter, use_mmr=True)
+                for q in queries
+            ]
+            weights = [1.5 if i == 0 else 1.0 for i in range(len(queries))]
+            if hyde_passage:
+                doc_filter = metadata_filter or {"source_type": "document"}
+                hyde_hits = self.hybrid.vector_retrievers.similarity_retrieve(
+                    query=hyde_passage, k=8, filter=doc_filter
+                )
+                ranked_lists.append([d for d, _ in hyde_hits])
+                weights.append(0.8)
+        else:
+            dense_vecs = self.hybrid.vector_retrievers.vectorstore.embedding_function.embed_documents(
+                all_dense_texts
             )
-            weights.append(1.5 if idx == 0 else 1.0)
+            vs = self.hybrid.vector_retrievers.vectorstore
+            ranked_lists = []
+            weights = []
+            for idx, q in enumerate(queries):
+                dense_pairs = vs.similarity_search_by_vector_with_relevance(
+                    embedding=dense_vecs[idx], k=12, filter=metadata_filter
+                )
+                bm25_pairs = self.hybrid.bm25_retriever.retrieve(
+                    query=q, k=12, filter=metadata_filter
+                )
+                fused_q = reciprocal_rank_fusion(
+                    [[d for d, _ in dense_pairs], [d for d, _ in bm25_pairs]],
+                    weights=[self.hybrid.dense_weight, self.hybrid.bm25_weight],
+                )
+                ranked_lists.append(fused_q[:12])
+                weights.append(1.5 if idx == 0 else 1.0)
 
-        hyde_passage = self.generate_hyde_passage(query) if use_hyde else None
-        if hyde_passage:
-            doc_filter = metadata_filter or {"source_type": "document"}
-            hyde_hits = self.hybrid.vector_retrievers.similarity_retrieve(
-                query=hyde_passage, k=10, filter=doc_filter
-            )
-            ranked_lists.append([d for d, _ in hyde_hits])
-            weights.append(0.8)
+            if hyde_passage:
+                doc_filter = metadata_filter or {"source_type": "document"}
+                hyde_pairs = vs.similarity_search_by_vector_with_relevance(
+                    embedding=dense_vecs[-1], k=8, filter=doc_filter
+                )
+                ranked_lists.append([d for d, _ in hyde_pairs])
+                weights.append(0.8)
 
-        fused = reciprocal_rank_fusion(ranked_lists, weights=weights) if len(ranked_lists) > 1 else ranked_lists[0]
-        candidates = fused[: max(top_n * 3, 18)]
+        # Fallback without filter if overly restrictive filter yielded 0 docs
+        if metadata_filter is not None and all(len(lst) == 0 for lst in ranked_lists):
+            metadata_filter = None
+            ranked_lists = [self.hybrid.retrieve(query=query, k=12, filter=None)]
+            weights = [1.0]
 
-        if use_parent_docs:
-            candidates = self.expand_to_parents(candidates)
+        fused = (
+            reciprocal_rank_fusion(ranked_lists, weights=weights)
+            if len(ranked_lists) > 1
+            else ranked_lists[0]
+        )
+        child_candidates = fused[:15]
 
-        if use_reranker and candidates:
-            final_docs = self.reranker.rerank(
-                query=query, documents=candidates, top_n=top_n, min_score=rerank_min_score
+        # Rerank focused 400-char child chunks BEFORE parent expansion for maximum precision
+        if use_reranker and child_candidates:
+            winning_children = self.reranker.rerank(
+                query=query,
+                documents=child_candidates,
+                top_n=top_n,
+                min_score=rerank_min_score,
+                relative_threshold=rerank_relative_threshold,
+                min_keep=1,
             )
         else:
-            final_docs = candidates[:top_n]
+            winning_children = child_candidates[:top_n]
+
+        final_docs = (
+            self.expand_to_parents(winning_children) if use_parent_docs else winning_children
+        )
 
         if use_compression:
             final_docs = self.compress_context(query, final_docs)
@@ -261,6 +375,7 @@ class AdvancedMWIRetriever:
         return {
             "documents": final_docs,
             "trace": {
+                "planner_mode": plan["planner_mode"],
                 "self_query_filter": metadata_filter,
                 "queries_used": queries,
                 "hyde_used": bool(hyde_passage),

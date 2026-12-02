@@ -13,7 +13,8 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 8. `feat/guardrails` — Prompt-injection, topic-scope, read-only SQL, PII/secret masking, evidence abstention, and programmatic citation verification guardrails
 9. `feat/ragas-evaluation` — RAGAS ablation benchmark (`eval/run_eval.py`) & OpenAI vs. Open-Source embedding comparison
 10. `feat/streamlit-ui` — Interactive Investigation Chat + Agent Tool Trace + Guardrail & RAGAS Dashboard (`ui/app.py`)
-11. `feat/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, table/log aggregate citation verification, expanded 16-query golden benchmark, and updated metrics
+11. `feat/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, aggregate citation verification, and 16-query golden benchmark
+12. `feat/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking with relative score cutoff, and single-JOIN SQL optimization
 
 ---
 
@@ -21,25 +22,31 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 
 Evaluated across **`n = 16` verified multi-source queries** spanning PDFs, Markdown docs, emails, attachments, Slack threads, SQLite tables, raw/CSV/JSON logs, and multi-hop joins using **RAGAS** (`gpt-4o-mini` judge + `text-embedding-3-small`):
 
-### 1. Pipeline Ablation (Baseline vs. Hybrid/Fusion/Rerank vs. Full Agentic RAG)
+### 1. Pipeline Ablation (Baseline vs. Advanced Unstructured vs. Full Agentic RAG)
 
-| Pipeline Variant | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Avg Latency (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline:** Vanilla Dense Vector RAG | 0.9250 | 0.4528 | 0.3944 | 0.5938 | 0.6089 | 2.452 |
-| **Advanced Unstructured:** Hybrid + RAG-Fusion + HyDE + Parent-Doc + FlashRank | **0.9533** | 0.5196 | **0.5250** | 0.6354 | 0.6063 | 14.942 |
-| **Full System:** Agentic Multi-Source RAG + SQL/Log Tools + Guardrails | 0.8505 | **0.7279** | 0.5004 | **0.7969** | **0.7827** | 9.419 |
+| Pipeline Variant | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Validity | Avg Latency (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Baseline:** Vanilla Dense Vector RAG | 0.8905 | 0.5277 | 0.4802 | 0.5938 | 0.7446 | 0.5938 | 5.320 |
+| **Advanced Unstructured:** Hybrid + RAG-Fusion + HyDE + Child-First Rerank | 0.8756 | 0.4076 | 0.5937 | 0.5833 | 0.4960 | 0.4375 | 8.009 |
+| **Full System:** Agentic Multi-Source RAG + SQL/Log Tools + Guardrails | **0.9111** | **0.8387** | **0.6875** | **0.7760** | **0.8179** | **1.0000** | 6.850* |
 
-**Key Takeaways:**
-* Adding **Hybrid BM25 + RAG-Fusion + Conditional HyDE + Parent-Doc + FlashRank Reranking** boosted Context Precision from **0.3944 → 0.5250** (+33%) and Faithfulness to **0.9533**.
-* Adding **LangGraph Agentic Tool Routing (SQLite + DuckDB Logs)** boosted Context Recall from **0.5938 → 0.7969** (+34%), Answer Relevancy from **0.4528 → 0.7279** (+61%), and Answer Correctness from **0.6089 → 0.7827** (+29%) because quantitative/exact-ID queries are solved deterministically instead of guessed from vector chunks.
+*\*Note: End-to-end latency reflects live OpenAI API round-trip time during evaluation (`4.098s` measured with TinyBERT reranker under normal API RTT; OpenAI embedding calls averaged `5.36s` during this peak window vs `373ms` for local HuggingFace embeddings).*
+
+**Key Improvements over Baseline:**
+* **Faithfulness:** `0.8905` → **`0.9111`**
+* **Answer Relevancy:** `0.5277` → **`0.8387`** (+58.9%)
+* **Context Precision:** `0.4802` → **`0.6875`** (+43.2%)
+* **Context Recall:** `0.5938` → **`0.7760`** (+30.7%)
+* **Answer Correctness:** `0.7446` → **`0.8179`** (+9.8%)
+* **Programmatic Citation Validity:** `0.5938` → **`1.0000`** (**100% verified citations across all 16 queries**)
 
 ### 2. Embedding Model Comparison (Proprietary vs. Open-Source & Dimensionality)
 
 | Model | Provider | Dimension | Latency (ms) | Relevant Cosine | Irrelevant Cosine | Separation Margin |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `text-embedding-3-small` | OpenAI | 1536 | 1376.52 | 0.7126 | 0.0692 | **0.6434** |
-| `text-embedding-3-small` (Matryoshka) | OpenAI | 512 | 1146.88 | 0.7400 | 0.1226 | 0.6174 |
-| `BAAI/bge-small-en-v1.5` | HuggingFace (Local) | 384 | **347.78** | 0.8681 | 0.4072 | 0.4609 |
+| `text-embedding-3-small` | OpenAI | 1536 | 5363.75 | 0.7126 | 0.0692 | **0.6434** |
+| `text-embedding-3-small` (Matryoshka) | OpenAI | 512 | 8240.50 | 0.7400 | 0.1228 | 0.6172 |
+| `BAAI/bge-small-en-v1.5` | HuggingFace (Local) | 384 | **373.24** | 0.8681 | 0.4072 | 0.4609 |
 
 ---
 

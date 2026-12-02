@@ -80,12 +80,14 @@ def _run_advanced_unstructured_rag(
         t0 = time.perf_counter()
         out = adv_ret.retrieve(
             item["question"],
-            top_n=6,
+            top_n=2,
             use_self_query=True,
             use_rag_fusion=True,
             use_hyde=True,
             use_parent_docs=True,
             use_reranker=True,
+            rerank_min_score=0.05,
+            rerank_relative_threshold=0.40,
         )
         contexts = [
             f"{d.metadata.get('citation_id', '')}\n{d.page_content[:2000]}"

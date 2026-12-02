@@ -109,6 +109,23 @@ class BaseVectorRetrievers:
         raw = self.vectorstore.similarity_search_with_score(query=query, k=k, filter=filter)
         return [(doc, max(0.0, 1.0 - float(dist))) for doc, dist in raw]
 
+    def similarity_retrieve_batch(
+        self,
+        queries: List[str],
+        k: int = 10,
+        filter: Optional[Dict[str, Any]] = None,
+    ) -> List[List[Tuple[Document, float]]]:
+        """Embed all queries in one batch request and run vector search for each."""
+        if not queries:
+            return []
+        vectors = self.vectorstore.embedding_function.embed_documents(queries)
+        return [
+            self.vectorstore.similarity_search_by_vector_with_relevance(
+                embedding=vec, k=k, filter=filter
+            )
+            for vec in vectors
+        ]
+
     def threshold_retrieve(
         self,
         query: str,
@@ -207,3 +224,46 @@ class HybridEnsembleRetriever:
             meta["retrieval_sources"] = ",".join(sorted(set(sources_by_key[key])))
             out.append(Document(page_content=doc.page_content, metadata=meta))
         return out
+
+    def retrieve_batch(
+        self,
+        queries: List[str],
+        k: int = 10,
+        filter: Optional[Dict[str, Any]] = None,
+    ) -> List[List[Document]]:
+        """Run hybrid retrieval across multiple queries with a single batched embedding call."""
+        if not queries:
+            return []
+        candidate_k = max(k * 2, 15)
+        dense_batches = self.vector_retrievers.similarity_retrieve_batch(
+            queries=queries, k=candidate_k, filter=filter
+        )
+        all_results: List[List[Document]] = []
+        for query, dense_pairs in zip(queries, dense_batches):
+            bm25_pairs = self.bm25_retriever.retrieve(query=query, k=candidate_k, filter=filter)
+            fused_scores: Dict[str, float] = {}
+            doc_by_key: Dict[str, Document] = {}
+            sources_by_key: Dict[str, List[str]] = {}
+
+            for rank, (doc, _) in enumerate(dense_pairs, start=1):
+                key = _doc_key(doc)
+                doc_by_key[key] = doc
+                fused_scores[key] = fused_scores.get(key, 0.0) + self.dense_weight * (1.0 / (self.rrf_k + rank))
+                sources_by_key.setdefault(key, []).append("dense")
+
+            for rank, (doc, _) in enumerate(bm25_pairs, start=1):
+                key = _doc_key(doc)
+                doc_by_key[key] = doc
+                fused_scores[key] = fused_scores.get(key, 0.0) + self.bm25_weight * (1.0 / (self.rrf_k + rank))
+                sources_by_key.setdefault(key, []).append("bm25")
+
+            ranked_keys = sorted(fused_scores.keys(), key=lambda key: fused_scores[key], reverse=True)
+            out: List[Document] = []
+            for key in ranked_keys[:k]:
+                doc = doc_by_key[key]
+                meta = dict(doc.metadata)
+                meta["retrieval_score"] = round(fused_scores[key], 6)
+                meta["retrieval_sources"] = ",".join(sorted(set(sources_by_key[key])))
+                out.append(Document(page_content=doc.page_content, metadata=meta))
+            all_results.append(out)
+        return all_results

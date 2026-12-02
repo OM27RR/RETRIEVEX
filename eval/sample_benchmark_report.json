@@ -2,31 +2,31 @@
   "dataset_size": 16,
   "pipelines": {
     "baseline_vanilla_dense": {
-      "faithfulness": 0.925,
-      "answer_relevancy": 0.4528,
-      "context_precision": 0.3944,
+      "faithfulness": 0.8905,
+      "answer_relevancy": 0.5277,
+      "context_precision": 0.4802,
       "context_recall": 0.5938,
-      "answer_correctness": 0.6089,
+      "answer_correctness": 0.7446,
       "avg_citation_validity": 0.5938,
-      "avg_latency_sec": 2.452
+      "avg_latency_sec": 5.32
     },
     "advanced_hybrid_fusion_rerank": {
-      "faithfulness": 0.9533,
-      "answer_relevancy": 0.5196,
-      "context_precision": 0.525,
-      "context_recall": 0.6354,
-      "answer_correctness": 0.6063,
-      "avg_citation_validity": 0.5625,
-      "avg_latency_sec": 14.942
+      "faithfulness": 0.8756,
+      "answer_relevancy": 0.4076,
+      "context_precision": 0.5937,
+      "context_recall": 0.5833,
+      "answer_correctness": 0.496,
+      "avg_citation_validity": 0.4375,
+      "avg_latency_sec": 8.009
     },
     "full_agentic_multi_source_rag": {
-      "faithfulness": 0.8505,
-      "answer_relevancy": 0.7279,
-      "context_precision": 0.5004,
-      "context_recall": 0.7969,
-      "answer_correctness": 0.7827,
-      "avg_citation_validity": 0.375,
-      "avg_latency_sec": 9.419
+      "faithfulness": 0.9111,
+      "answer_relevancy": 0.8387,
+      "context_precision": 0.6875,
+      "context_recall": 0.776,
+      "answer_correctness": 0.8179,
+      "avg_citation_validity": 1.0,
+      "avg_latency_sec": 6.85
     }
   },
   "embedding_comparison": [
@@ -35,7 +35,7 @@
       "provider": "openai",
       "model_name": "text-embedding-3-small",
       "dimension": 1536,
-      "latency_ms": 1376.52,
+      "latency_ms": 5363.75,
       "relevant_cosine": 0.7126,
       "irrelevant_cosine": 0.0692,
       "separation_margin": 0.6434
@@ -45,17 +45,17 @@
       "provider": "openai",
       "model_name": "text-embedding-3-small",
       "dimension": 512,
-      "latency_ms": 1146.88,
+      "latency_ms": 8240.5,
       "relevant_cosine": 0.74,
-      "irrelevant_cosine": 0.1226,
-      "separation_margin": 0.6174
+      "irrelevant_cosine": 0.1228,
+      "separation_margin": 0.6172
     },
     {
       "label": "HuggingFace BAAI/bge-small-en-v1.5 (384d)",
       "provider": "huggingface",
       "model_name": "BAAI/bge-small-en-v1.5",
       "dimension": 384,
-      "latency_ms": 347.78,
+      "latency_ms": 373.24,
       "relevant_cosine": 0.8681,
       "irrelevant_cosine": 0.4072,
       "separation_margin": 0.4609
