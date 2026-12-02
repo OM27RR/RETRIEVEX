@@ -23,6 +23,8 @@ def test_sqlite_tool_on_mwi_db():
     schema = sql_tool.get_schema_summary()
     assert "employees" in schema
     assert "payouts" in schema
+    assert "2026-07-01" in schema
+    assert "paid_at=" in schema
     assert "kyc_status=['PENDING', 'REJECTED', 'VERIFIED']" in schema
     assert "tier=['Affiliate', 'Partner', 'Standard']" in schema
 
