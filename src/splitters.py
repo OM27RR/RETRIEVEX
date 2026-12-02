@@ -46,7 +46,10 @@ class SemanticSentenceSplitter:
             float(np.dot(unit_vectors[i], unit_vectors[i + 1]))
             for i in range(len(unit_vectors) - 1)
         ]
-        threshold = float(np.percentile(similarities, self.breakpoint_percentile))
+        if min(similarities) == max(similarities):
+            threshold = -1.0
+        else:
+            threshold = float(np.percentile(similarities, self.breakpoint_percentile))
 
         chunks: List[str] = []
         current: List[str] = [sentences[0]]
@@ -54,7 +57,7 @@ class SemanticSentenceSplitter:
 
         for i, sim in enumerate(similarities):
             next_sent = sentences[i + 1]
-            should_break = sim < threshold or (current_len + len(next_sent) + 1 > self.max_chunk_chars)
+            should_break = sim <= threshold or (current_len + len(next_sent) + 1 > self.max_chunk_chars)
             if should_break:
                 chunks.append(" ".join(current))
                 current = [next_sent]
@@ -88,7 +91,7 @@ class MWITextSplitter:
         self.embeddings = embeddings
 
         self.length_splitter = CharacterTextSplitter(
-            separator="\n",
+            separator="",
             chunk_size=child_chunk_size,
             chunk_overlap=child_chunk_overlap,
         )
