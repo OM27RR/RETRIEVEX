@@ -27,24 +27,23 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 * **Dataset Size:** `n = 16` curated ground-truth queries (`7` unstructured-only queries across PDFs/Markdown/emails/Slack; `9` structured SQLite, DuckDB log, and multi-hop queries). Because `n = 16` is a small evaluation set (`1/16 = 0.0625`), small differences (`≤ 0.04`) are within sample noise.
 * **Generator & Judge:** Both answer generation (`temperature = 0.0`) and RAGAS evaluation (`gpt-4o-mini` judge via `LangchainLLMWrapper(..., bypass_n=True)` + `text-embedding-3-small`) use **`gpt-4o-mini`** *(note: same-model judge bias is a known limitation)*.
 * **What Citation Metrics Measure:**
-  * `Citation Existence` verifies programmatically that every `[DOC:]`, `[SQL:]`, `[LOG:]`, `[EMAIL:]`, `[SLACK:]` tag references a real page, table/PK, log line, or record in `mwi_dataset`.
-  * `In-Context Citation` verifies that the cited tag actually appeared in the retrieved tool outputs for that turn.
+  * `Verified Citations` checks programmatically that every `[DOC:]`, `[SQL:]`, `[LOG:]`, `[EMAIL:]`, `[SLACK:]` tag both **(a)** references an existing page/table/PK/log line/record in `mwi_dataset` and **(b)** appeared in that turn's retrieved tool outputs *(both metrics scored identically across all 4 stages on this run, so they are shown as one combined column)*.
   * Semantic claim-to-evidence entailment is measured separately by **RAGAS Faithfulness**.
 
 ### 1. Overall 4-Stage Incremental Ablation (`n = 16`)
 
-| Stage | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Existence | In-Context Citation | Avg Latency (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. Vanilla Dense** (`k=3`) | 0.9563 | 0.3927 | 0.4062 | 0.5312 | 0.5935 | 0.5312 | 0.5312 | 2.865 ± 2.161 |
-| **2. + Hybrid BM25** (Dense + BM25 RRF, `k=3`) | 0.9667 | 0.4523 | 0.5937 | 0.5000 | 0.6281 | 0.6562 | 0.6562 | 1.637 ± 0.776 |
-| **3. + Fusion, HyDE, Self-Query, Parent-Doc & Rerank** (`top_n=3`) | 0.9833 | 0.5373 | 0.6146 | 0.6042 | 0.6930 | 0.5000 | 0.5000 | 3.959 ± 2.489 |
-| **4. + Agentic Routing, SQL/Log Tools & Guardrails** | 0.9500 | **0.8197** | 0.6146 | **0.9010** | **0.7962** | **1.0000** | **1.0000** | 5.435 ± 2.781 |
+| Stage | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Verified Citations | Avg Latency (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1. Vanilla Dense** (`k=3`) | 0.9563 | 0.3927 | 0.4062 | 0.5312 | 0.5935 | 0.5312 | 2.865 ± 2.161 |
+| **2. + Hybrid BM25** (Dense + BM25 RRF, `k=3`) | 0.9667 | 0.4523 | 0.5937 | 0.5000 | 0.6281 | 0.6562 | 1.637 ± 0.776 |
+| **3. + Fusion, HyDE, Self-Query, Parent-Doc & Rerank** (`top_n=3`) | 0.9833 | 0.5373 | 0.6146 | 0.6042 | 0.6930 | 0.5000 | 3.959 ± 2.489 |
+| **4. + Agentic Routing, SQL/Log Tools & Guardrails** | 0.9500 | **0.8197** | 0.6146 | **0.9010** | **0.7962** | **1.0000** | 5.435 ± 2.781 |
 
 ### 2. De-Confounded Breakdown: Unstructured-Only (`n = 7`) vs. Structured/Multi-Hop (`n = 9`)
 
 Separating queries that require SQLite/DuckDB tools from unstructured-only queries isolates retrieval quality from tool access:
 
-| Stage | Subset | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Existence | Avg Latency (s) |
+| Stage | Subset | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Verified Citations | Avg Latency (s) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1. Vanilla Dense** | `unstructured_only` (`n=7`) | 0.9286 | 0.5397 | 0.6905 | 0.9286 | 0.8559 | 0.7857 | 4.100 ± 2.889 |
 | **2. + Hybrid BM25** | `unstructured_only` (`n=7`) | 0.9167 | 0.6595 | **0.9762** | 0.9286 | 0.8482 | 0.7857 | **2.251 ± 0.395** |
