@@ -1,0 +1,50 @@
+[
+  {
+    "id": "Q1",
+    "category": "policy_document",
+    "question": "What is the Document ID, version, and document owner of MWI_Creator_Monetization_Policy_v4.pdf, and what KYC status is required for Partner monetization ledger promotion?",
+    "ground_truth": "Document ID is POL-MON-004 (v4.0), owned by Priya Sharma, effective 2026-07-01. Partner monetization ledger promotion requires VERIFIED kyc_status in the creators registry and zero unresolved regulatory freezes or active multi-strike copyright suspensions."
+  },
+  {
+    "id": "Q2",
+    "category": "email_comm",
+    "question": "What project did Siddharth Kapoor (EMP-001) kick off in EM-0001, what is its target completion date, and what is the standard Partner ad-revenue split?",
+    "ground_truth": "Siddharth Kapoor (EMP-001) kicked off PRJ-05 (Q3 Partner Onboarding Drive) with a target completion date of September 30, 2026, and the standard Partner ad-revenue split is 70/30 (70% creator share / 30% platform fee)."
+  },
+  {
+    "id": "Q3",
+    "category": "email_attachment",
+    "question": "What is the Alert ID and UTC timestamp of the HDFC automated AML and velocity fraud alert attachment, and who was it addressed to?",
+    "ground_truth": "The Alert ID is HDFC-CORP-FRD-20261117-088, timestamped 2026-11-17T16:20:00Z, addressed to Priya Sharma (priya.sharma@mwi.in)."
+  },
+  {
+    "id": "Q4",
+    "category": "sqlite_exact",
+    "question": "How many employees and how many transactions are recorded in mwi_enterprise.db, and what is the full name and role of EMP-001?",
+    "ground_truth": "There are 60 employees and 2500 transactions in mwi_enterprise.db. EMP-001 is Siddharth Kapoor, VP of Partnerships."
+  },
+  {
+    "id": "Q5",
+    "category": "sqlite_dmca_fraud",
+    "question": "Which creator received DMCA strike STR-001 and from which claimant, and what was the reason for fraud override OVR-101?",
+    "ground_truth": "DMCA strike STR-001 was issued to creator CR-211 by claimant Meridian Music Licensing (status ACTIVE). Fraud override OVR-101 for CR-144 by analyst EMP-054 had the reason 'False positive on regional ISP CGNAT block'."
+  },
+  {
+    "id": "Q6",
+    "category": "log_aggregation",
+    "question": "In logs/cloud_acl_audit.json, how many total events have status DENIED?",
+    "ground_truth": "There are 234 DENIED events in cloud_acl_audit.json."
+  },
+  {
+    "id": "Q7",
+    "category": "multi_hop",
+    "question": "What is the title, severity, and owner employee ID of incident INC-2026-008 in the database, and what is that owner's full name and department?",
+    "ground_truth": "INC-2026-008 is 'CDN Edge Cache Miss Spike in Mumbai POP' with severity SEV-2, owned by EMP-015."
+  },
+  {
+    "id": "Q8",
+    "category": "slack_comm",
+    "question": "In Slack message SL-0001, who sent the message, in which channel, and what office floor espresso machine did they mention?",
+    "ground_truth": "SL-0001 was sent in #general by EMP-011 mentioning the Indiranagar 3rd floor espresso machine."
+  }
+]
