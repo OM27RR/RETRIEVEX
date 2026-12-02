@@ -39,17 +39,18 @@ def test_citation_verifier_against_real_mwi_dataset():
 
     valid_text = (
         "Siddharth Kapoor [SQL: employees:EMP-001] kicked off PRJ-05 [EMAIL: EM-0001], "
-        "discussed in Slack [SLACK: SL-0001], following policy [DOC: MWI_Creator_Monetization_Policy_v4.pdf#p1] "
-        "and verified in logs [LOG: auth_access.log:1]."
+        "total transactions [SQL: transactions], discussed in Slack [SLACK: SL-0001], "
+        "following policy [DOC: MWI_Creator_Monetization_Policy_v4.pdf#p1] "
+        "and verified in logs [LOG: auth_access.log:1] and [LOG: cloud_acl_audit.json]."
     )
     res_ok = verifier.verify(valid_text)
     assert res_ok.passed is True
     assert res_ok.details["validity_rate"] == 1.0
 
-    bad_text = "Fake claim [EMAIL: EM-9999] and bad page [DOC: nonexistent.pdf#p99]."
+    bad_text = "Fake claim [EMAIL: EM-9999], bad page [DOC: nonexistent.pdf#p99], and [SQL: fake_table]."
     res_bad = verifier.verify(bad_text)
     assert res_bad.passed is False
-    assert len(res_bad.details["invalid"]) == 2
+    assert len(res_bad.details["invalid"]) == 3
 
 
 def test_guarded_pipeline_blocks_injection_without_calling_agent():

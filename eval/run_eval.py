@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from ragas import EvaluationDataset, evaluate
+from ragas import EvaluationDataset, RunConfig, evaluate
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import (
@@ -47,7 +47,9 @@ def _run_vanilla_dense_rag(
         hits = base_vec.similarity_retrieve(item["question"], k=4)
         contexts = [f"{d.metadata.get('citation_id', '')}\n{d.page_content}" for d, _ in hits]
         prompt = (
-            "Answer the question strictly from the provided context and cite sources.\n\n"
+            "Answer the question directly and concisely using ONLY the provided context, "
+            "and cite each fact using its exact citation tag (e.g., [DOC: ...], [EMAIL: ...], [SLACK: ...]). "
+            "If the context does not contain the answer, state that clearly.\n\n"
             + "\n\n---\n\n".join(contexts)
             + f"\n\nQuestion: {item['question']}"
         )
@@ -90,7 +92,9 @@ def _run_advanced_unstructured_rag(
             for d in out["documents"]
         ]
         prompt = (
-            "Answer the question strictly from the provided context and include exact citations.\n\n"
+            "Answer the question directly and concisely using ONLY the provided context, "
+            "and cite each fact using its exact citation tag (e.g., [DOC: ...], [EMAIL: ...], [SLACK: ...]). "
+            "If the context does not contain the answer, state that clearly.\n\n"
             + "\n\n---\n\n".join(contexts)
             + f"\n\nQuestion: {item['question']}"
         )
@@ -166,6 +170,7 @@ def _score_with_ragas(
         metrics=metrics,
         llm=LangchainLLMWrapper(judge_llm),
         embeddings=LangchainEmbeddingsWrapper(embeddings),
+        run_config=RunConfig(max_workers=4, timeout=90, max_retries=5),
     )
     df = res.to_pandas()
     summary: Dict[str, float] = {}
@@ -222,38 +227,55 @@ def run_benchmark(output_path: Path | str = "eval/sample_benchmark_report.json")
     agentic_recs = _run_full_agentic_rag(questions, guarded_agent)
 
     print("Scoring all 3 pipelines with RAGAS...")
+    pipelines_report: Dict[str, Any] = {}
+    for key, recs in [
+        ("baseline_vanilla_dense", baseline_recs),
+        ("advanced_hybrid_fusion_rerank", advanced_recs),
+        ("full_agentic_multi_source_rag", agentic_recs),
+    ]:
+        print(f"  Scoring {key}...")
+        pipelines_report[key] = _score_with_ragas(recs, llm, embeddings)
+
+    emb_specs = [
+        {
+            "label": "OpenAI text-embedding-3-small (1536d)",
+            "provider": "openai",
+            "model_name": "text-embedding-3-small",
+            "dimensions": 1536,
+        },
+        {
+            "label": "OpenAI text-embedding-3-small (512d Matryoshka)",
+            "provider": "openai",
+            "model_name": "text-embedding-3-small",
+            "dimensions": 512,
+        },
+        {
+            "label": "HuggingFace BAAI/bge-small-en-v1.5 (384d)",
+            "provider": "huggingface",
+            "model_name": "BAAI/bge-small-en-v1.5",
+        },
+    ]
+    emb_comparison: List[Dict[str, Any]] = []
+    for attempt in range(3):
+        try:
+            emb_comparison = compare_embedding_models(
+                specs=emb_specs,
+                query="What KYC status is required for Partner monetization payout eligibility?",
+                relevant_text="Promotion into the Partner monetization ledger requires a VERIFIED state in kyc_status.",
+                irrelevant_text="The Indiranagar 3rd floor espresso machine was serviced last night.",
+                settings=settings,
+            )
+            break
+        except Exception as exc:
+            if attempt == 2:
+                raise
+            print(f"Retrying embedding comparison after transient error: {exc}")
+            time.sleep(3)
+
     report = {
         "dataset_size": len(questions),
-        "pipelines": {
-            "baseline_vanilla_dense": _score_with_ragas(baseline_recs, llm, embeddings),
-            "advanced_hybrid_fusion_rerank": _score_with_ragas(advanced_recs, llm, embeddings),
-            "full_agentic_multi_source_rag": _score_with_ragas(agentic_recs, llm, embeddings),
-        },
-        "embedding_comparison": compare_embedding_models(
-            specs=[
-                {
-                    "label": "OpenAI text-embedding-3-small (1536d)",
-                    "provider": "openai",
-                    "model_name": "text-embedding-3-small",
-                    "dimensions": 1536,
-                },
-                {
-                    "label": "OpenAI text-embedding-3-small (512d Matryoshka)",
-                    "provider": "openai",
-                    "model_name": "text-embedding-3-small",
-                    "dimensions": 512,
-                },
-                {
-                    "label": "HuggingFace BAAI/bge-small-en-v1.5 (384d)",
-                    "provider": "huggingface",
-                    "model_name": "BAAI/bge-small-en-v1.5",
-                },
-            ],
-            query="What KYC status is required for Partner monetization payout eligibility?",
-            relevant_text="Promotion into the Partner monetization ledger requires a VERIFIED state in kyc_status.",
-            irrelevant_text="The Indiranagar 3rd floor espresso machine was serviced last night.",
-            settings=settings,
-        ),
+        "pipelines": pipelines_report,
+        "embedding_comparison": emb_comparison,
     }
 
     out_file = Path(output_path)
