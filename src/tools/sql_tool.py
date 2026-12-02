@@ -57,8 +57,9 @@ class MWISQLTool:
         return conn
 
     def get_schema_summary(self) -> str:
-        """Return formatted schema for all tables including primary keys and row counts."""
+        """Return formatted schema for all tables including primary keys, row counts, and exact enum values."""
         lines: List[str] = []
+        skip_enum_cols = {"emp_id", "creator_id", "email", "name", "handle", "workstation_ip", "reason", "title"}
         with self._connect_ro() as conn:
             cur = conn.cursor()
             tables = [
@@ -69,9 +70,31 @@ class MWISQLTool:
             ]
             for tbl in tables:
                 count = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
-                cols = [f"{r['name']} ({r['type']})" for r in cur.execute(f"PRAGMA table_info({tbl})").fetchall()]
+                col_rows = cur.execute(f"PRAGMA table_info({tbl})").fetchall()
+                cols = [f"{r['name']} ({r['type']})" for r in col_rows]
                 pk = self.PRIMARY_KEYS.get(tbl, "rowid")
-                lines.append(f"- {tbl} (rows={count}, pk={pk}): {', '.join(cols)}")
+
+                enum_parts: List[str] = []
+                for r in col_rows:
+                    col_name = r["name"]
+                    col_type = (r["type"] or "").upper()
+                    if (
+                        "TEXT" in col_type
+                        and col_name != pk
+                        and col_name not in skip_enum_cols
+                        and not col_name.endswith(("_id", "_at", "_date"))
+                    ):
+                        distinct = [
+                            row[0]
+                            for row in cur.execute(
+                                f"SELECT DISTINCT {col_name} FROM {tbl} WHERE {col_name} IS NOT NULL ORDER BY {col_name} LIMIT 13"
+                            ).fetchall()
+                        ]
+                        if 1 <= len(distinct) <= 12:
+                            enum_parts.append(f"{col_name}={distinct}")
+
+                enum_str = f" | enums: {', '.join(enum_parts)}" if enum_parts else ""
+                lines.append(f"- {tbl} (rows={count}, pk={pk}): {', '.join(cols)}{enum_str}")
         return "\n".join(lines)
 
     def run_query(self, sql: str, max_rows: int = 100) -> Dict[str, Any]:

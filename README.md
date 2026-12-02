@@ -15,6 +15,7 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 10. `feat/streamlit-ui` — Interactive Investigation Chat + Agent Tool Trace + Guardrail & RAGAS Dashboard (`ui/app.py`)
 11. `feat/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, aggregate citation verification, and 16-query golden benchmark
 12. `feat/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking with relative score cutoff, and single-JOIN SQL optimization
+13. `feat/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, mandatory unstructured cross-verification fallback on empty/audit SQL queries, and `bypass_n=True` fix for RAGAS 3-generation `AnswerRelevancy`
 
 ---
 
