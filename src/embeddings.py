@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 from langchain_core.embeddings import Embeddings
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import OpenAIEmbeddings
 
 from src.config import Settings, get_settings
@@ -34,6 +33,8 @@ def get_embedding_model(
         return OpenAIEmbeddings(**kwargs)
 
     if chosen_provider in {"huggingface", "hf", "opensource"}:
+        from langchain_huggingface import HuggingFaceEmbeddings
+
         chosen_model = model_name or cfg.hf_embedding_model
         return HuggingFaceEmbeddings(
             model_name=chosen_model,

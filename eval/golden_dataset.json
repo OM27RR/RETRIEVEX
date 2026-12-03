@@ -1,0 +1,98 @@
+[
+  {
+    "id": "Q1",
+    "category": "policy_document",
+    "question": "What is the Document ID, version, and document owner of MWI_Creator_Monetization_Policy_v4.pdf, and what KYC status is required for Partner monetization ledger promotion?",
+    "ground_truth": "Document ID is POL-MON-004 (v4.0), owned by Priya Sharma, effective 2026-07-01. Partner monetization ledger promotion requires VERIFIED kyc_status in the creators registry and zero unresolved regulatory freezes or active multi-strike copyright suspensions."
+  },
+  {
+    "id": "Q2",
+    "category": "email_comm",
+    "question": "What project did Siddharth Kapoor (EMP-001) kick off in EM-0001, what is its target completion date, and what is the standard Partner ad-revenue split?",
+    "ground_truth": "Siddharth Kapoor (EMP-001) kicked off PRJ-05 (Q3 Partner Onboarding Drive) with a target completion date of September 30, 2026, and the standard Partner ad-revenue split is 70/30 (70% creator share / 30% platform fee)."
+  },
+  {
+    "id": "Q3",
+    "category": "email_attachment",
+    "question": "What is the Alert ID and UTC timestamp of the HDFC automated AML and velocity fraud alert attachment, and who was it addressed to?",
+    "ground_truth": "The Alert ID is HDFC-CORP-FRD-20261117-088, timestamped 2026-11-17T16:20:00Z, addressed to Priya Sharma (priya.sharma@mwi.in)."
+  },
+  {
+    "id": "Q4",
+    "category": "sqlite_exact",
+    "question": "How many employees and how many transactions are recorded in mwi_enterprise.db, and what is the full name and role of EMP-001?",
+    "ground_truth": "There are 60 employees and 2500 transactions in mwi_enterprise.db. EMP-001 is Siddharth Kapoor, VP of Partnerships."
+  },
+  {
+    "id": "Q5",
+    "category": "sqlite_dmca_fraud",
+    "question": "Which creator received DMCA strike STR-001 and from which claimant, and what was the reason for fraud override OVR-101?",
+    "ground_truth": "DMCA strike STR-001 was issued to creator CR-211 by claimant Meridian Music Licensing (status ACTIVE). Fraud override OVR-101 for CR-144 by analyst EMP-054 had the reason 'False positive on regional ISP CGNAT block'."
+  },
+  {
+    "id": "Q6",
+    "category": "log_aggregation",
+    "question": "In logs/cloud_acl_audit.json, how many total events have status DENIED?",
+    "ground_truth": "There are 234 DENIED events in cloud_acl_audit.json."
+  },
+  {
+    "id": "Q7",
+    "category": "multi_hop",
+    "question": "What is the title, severity, and owner employee ID of incident INC-2026-008 in the database, and what is that owner's full name and department?",
+    "ground_truth": "INC-2026-008 is 'CDN Edge Cache Miss Spike in Mumbai POP' with severity SEV-2, owned by EMP-015, whose full name is Kabir Deshmukh in the Infrastructure department (On-Call SRE Lead)."
+  },
+  {
+    "id": "Q8",
+    "category": "slack_comm",
+    "question": "In Slack message SL-0001, who sent the message, in which channel, and what office floor espresso machine did they mention?",
+    "ground_truth": "SL-0001 was sent in #general by EMP-011 mentioning the Indiranagar 3rd floor espresso machine."
+  },
+  {
+    "id": "Q9",
+    "category": "sqlite_creators",
+    "question": "How many total creators are in the creators table and how many of them are in the Partner tier?",
+    "ground_truth": "There are 120 total creators in the creators table, of which 31 are in the Partner tier."
+  },
+  {
+    "id": "Q10",
+    "category": "sqlite_payouts",
+    "question": "How many payouts have status PAID and what is their total net_inr amount?",
+    "ground_truth": "There are 233 PAID payouts totaling 16,523,700.0 INR net."
+  },
+  {
+    "id": "Q11",
+    "category": "sqlite_agencies",
+    "question": "What is the name and commission percentage of agency AG-01?",
+    "ground_truth": "Agency AG-01 is Apex Creators Guild with a commission percentage of 12.0%."
+  },
+  {
+    "id": "Q12",
+    "category": "multi_hop",
+    "question": "What is the title, severity, and owner employee ID of incident INC-2026-012, and what is that owner's full name, role, and department?",
+    "ground_truth": "INC-2026-012 is 'Live Chat WebSocket Latency Degradation' with severity SEV-2, owned by EMP-022, whose full name is Vikram Mehta, Release Manager in the Engineering department."
+  },
+  {
+    "id": "Q13",
+    "category": "email_attachment",
+    "question": "In the formal DMCA takedown notice attachment dmca_notice_apex_audio_vortex.txt, what is the Notice Ref, UTC date, and claimant name?",
+    "ground_truth": "The Notice Ref is AAG-DMCA-2026-1022-MWI, dated 2026-10-22T11:15:00Z, from claimant Apex Audio Group (legal@apexaudiogroup.com)."
+  },
+  {
+    "id": "Q14",
+    "category": "markdown_doc",
+    "question": "What is the Document ID, version, and owners of internal_glossary_and_acronyms.md?",
+    "ground_truth": "The Document ID is DOC-REF-028, version v2.4 (effective 2026-10-20), owned by Sneha Kulkarni (EMP-125) and Shubham Joshi (EMP-039)."
+  },
+  {
+    "id": "Q15",
+    "category": "postmortem_pdf",
+    "question": "What is the Document ID, version, and effective date of Incident_Postmortem_2026_008_CDN.pdf?",
+    "ground_truth": "The Document ID is PM-INC-2026-008, version v1.0-final, effective 2026-08-12."
+  },
+  {
+    "id": "Q16",
+    "category": "log_aggregation",
+    "question": "In logs/payment_gateway.csv, how many SUCCESS events and how many FAILED events are recorded?",
+    "ground_truth": "In payment_gateway.csv, there are 9,957 SUCCESS events and 43 FAILED events."
+  }
+]

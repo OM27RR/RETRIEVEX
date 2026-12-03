@@ -80,6 +80,17 @@ class MWIVectorStore:
         """Return (Document, cosine_distance) tuples from Chroma."""
         return self.store.similarity_search_with_score(query, k=k, filter=filter)
 
+    def similarity_search_by_vector_with_relevance(
+        self,
+        embedding: List[float],
+        k: int = 5,
+        filter: Optional[Dict[str, Any]] = None,
+    ):
+        """Return (Document, relevance_score) tuples from a precomputed query vector."""
+        return self.store.similarity_search_by_vector_with_relevance_scores(
+            embedding=embedding, k=k, filter=filter
+        )
+
     def reset(self) -> None:
         """Delete and recreate the collection cleanly."""
         self.store.delete_collection()
