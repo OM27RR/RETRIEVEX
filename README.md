@@ -1,24 +1,28 @@
-# MWI Enterprise Agentic Multi-Source RAG (`rag_quest`)
+# RETRIEVEX — MWI Enterprise Agentic Multi-Source RAG
 
-An **Agentic Multi-Source RAG** investigation system built for the **Media Wave Interactive Pvt. Ltd. (`mwi_dataset`)** enterprise dataset (`documents/`, `emails/`, `slack/`, `database/mwi_enterprise.db`, `logs/`), developed incrementally feature-by-feature across dedicated Git branches.
+**RETRIEVEX** is an **Agentic Multi-Source RAG** investigation system built for the **Media Wave Interactive Pvt. Ltd. (`mwi_dataset`)** enterprise dataset (`documents/`, `emails/`, `slack/`, `database/mwi_enterprise.db`, `logs/`), developed incrementally feature-by-feature across dedicated team branches and merged into `main`.
 
-## Feature Branches (Incremental Architecture)
-1. `feat/project-setup-and-loaders` — Config, `.env`, and multi-source loaders preserving page numbers & citation IDs
-2. `feat/text-splitters` — Length, Recursive, `MarkdownHeaderTextSplitter`, Semantic Chunker, atomic Email/Slack splitting, and Parent-Child chunk mapping
-3. `feat/embeddings-and-vectorstore` — Cosine-similarity ChromaDB store + OpenAI (`text-embedding-3-small`, 1536d/512d) & HuggingFace (`BAAI/bge-small-en-v1.5`) embedding factory + index builder
-4. `feat/base-retrievers-hybrid-bm25` — Similarity, Score-Threshold, MMR, exact-ID BM25 (`rank_bm25`), and Hybrid Ensemble (RRF)
-5. `feat/advanced-retrievers-fusion-hyde-rerank` — Self-Query metadata filters, Multi-Query + **RAG-Fusion (RRF)**, Conditional **HyDE**, Parent Document expansion, Contextual Compression, and **FlashRank** Cross-Encoder Re-Ranking
-6. `feat/sql-and-log-tools` — Read-only SQLite tool (`mwi_enterprise.db`) + DuckDB/line-indexed log search (`logs/`) with `[SQL: table:pk]` and `[LOG: file:line]` citations
-7. `feat/agentic-rag-orchestrator` — LangGraph ReAct orchestrator routing dynamically across all sources
-8. `feat/guardrails` — Prompt-injection, topic-scope, read-only SQL, PII/secret masking, evidence abstention, and programmatic citation verification guardrails
-9. `feat/ragas-evaluation` — RAGAS ablation benchmark (`eval/run_eval.py`) & OpenAI vs. Open-Source embedding comparison
-10. `feat/streamlit-ui` — Interactive Investigation Chat + Agent Tool Trace + Guardrail & RAGAS Dashboard (`ui/app.py`)
-11. `feat/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, aggregate citation verification, and 16-query golden benchmark
-12. `feat/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking, and single-JOIN SQL optimization
-13. `feat/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, unstructured cross-verification fallback (`CR-208`/`PAY-8801`), and RAGAS `bypass_n=True` fix
-14. `feat/clean-ablation-and-eval-rigor` — De-confounded 4-stage incremental ablation (`Overall`, `Unstructured-Only`, and `Structured/Multi-Hop` subsets), in-context citation tracking, and latency spread (`mean ± std`)
-15. `feat/sql-relaxation-and-reconciliation` — Schema date-range injection (`2026-07-01..2026-11-25`), SQL over-constrained filter relaxation hints, `keyword_search_records` exact BM25 tool, and two-way cross-source reconciliation (resolving `CR-208` / `PAY-8801` end-to-end)
-16. `feat/chatgpt-style-ui` — ChatGPT-inspired dark interface (`#212121` canvas, `#171717` sidebar with `+ New chat` & `Recents` history, right-aligned user pills, centered reading column, starter cards, and integrated RAGAS/Guardrail views)
+> **Key Highlights:**
+> * **Final RAG / Backend Optimization Branch:** `om/sql-relaxation-and-reconciliation` *(includes schema enum + date-range injection, case-insensitive SQL, automatic filter relaxation, `keyword_search_records` exact BM25 fallback, and two-way cross-source reconciliation)*.
+> * **Streamlit Frontend (`ui/app.py`):** **ChatGPT-style dark interface** (`#212121` canvas, `#171717` sidebar with `+ New chat`, `Recents` history, per-chat `🗑️` delete & `Clear all`, starter cards, centered reading column, and collapsible Guardrails / Tool Trace drawers), delivered on `nishita/chatgpt-style-ui` and merged into `main`.
+
+## Feature Branches (Merged into `main`)
+1. `nishita/project-setup-and-loaders` — Config, `.env`, and multi-source loaders preserving page numbers & citation IDs
+2. `nishita/text-splitters` — Length, Recursive, `MarkdownHeaderTextSplitter`, Semantic Chunker, atomic Email/Slack splitting, and Parent-Child chunk mapping
+3. `aditya/embeddings-and-vectorstore` — Cosine-similarity ChromaDB store + OpenAI (`text-embedding-3-small`, 1536d/512d) & HuggingFace (`BAAI/bge-small-en-v1.5`) embedding factory + index builder
+4. `om/base-retrievers-hybrid-bm25` — Similarity, Score-Threshold, MMR, exact-ID BM25 (`rank_bm25`), and Hybrid Ensemble (RRF)
+5. `om/advanced-retrievers-fusion-hyde-rerank` — Self-Query metadata filters, Multi-Query + **RAG-Fusion (RRF)**, Conditional **HyDE**, Parent Document expansion, Contextual Compression, and **FlashRank** Cross-Encoder Re-Ranking
+6. `om/sql-and-log-tools` — Read-only SQLite tool (`mwi_enterprise.db`) + DuckDB/line-indexed log search (`logs/`) with `[SQL: table:pk]` and `[LOG: file:line]` citations
+7. `om/agentic-rag-orchestrator` — LangGraph ReAct orchestrator routing dynamically across all sources
+8. `om/guardrails` — Prompt-injection, topic-scope, read-only SQL, PII/secret masking, evidence abstention, and programmatic citation verification guardrails
+9. `om/ragas-evaluation` — RAGAS ablation benchmark (`eval/run_eval.py`) & OpenAI vs. Open-Source embedding comparison
+10. `aditya/streamlit-ui` — Interactive Investigation Chat + Agent Tool Trace + Guardrail & RAGAS Dashboard (`ui/app.py`)
+11. `om/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, aggregate citation verification, and 16-query golden benchmark
+12. `nishita/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking, and single-JOIN SQL optimization
+13. `aditya/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, unstructured cross-verification fallback (`CR-208`/`PAY-8801`), and RAGAS `bypass_n=True` fix
+14. `om/clean-ablation-and-eval-rigor` — De-confounded 4-stage incremental ablation (`Overall`, `Unstructured-Only`, and `Structured/Multi-Hop` subsets), verified citation tracking, and latency spread (`mean ± std`)
+15. `om/sql-relaxation-and-reconciliation` *(Final Optimization)* — Schema date-range injection (`2026-07-01..2026-11-25`), SQL over-constrained filter relaxation hints, `keyword_search_records` exact BM25 tool, and two-way cross-source reconciliation (resolving `CR-208` / `PAY-8801` end-to-end)
+16. `nishita/chatgpt-style-ui` *(Final UI)* — ChatGPT-style dark Streamlit interface (`ui/app.py`) with `+ New chat`, `Recents` history, per-chat delete (`🗑️`), & `Clear all`
 
 ---
 
@@ -87,6 +91,6 @@ pytest tests -v
 # Re-run 4-stage RAGAS ablation benchmark
 python eval/run_eval.py
 
-# Launch Streamlit dashboard
+# Launch ChatGPT-style Streamlit dashboard
 streamlit run ui/app.py
 ```
