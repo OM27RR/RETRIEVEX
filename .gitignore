@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.pytest_cache/
+chroma_db/
+storage/
+data/mwi_dataset/
+eval/results/
+*.db-journal
+.DS_Store
