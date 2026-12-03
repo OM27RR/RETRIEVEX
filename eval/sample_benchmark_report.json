@@ -1,32 +1,166 @@
 {
-  "dataset_size": 16,
+  "eval_metadata": {
+    "dataset_size": 16,
+    "unstructured_only_count": 7,
+    "structured_and_multihop_count": 9,
+    "generator_model": "gpt-4o-mini",
+    "judge_model": "gpt-4o-mini",
+    "same_model_judge": true,
+    "embedding_model": "text-embedding-3-small",
+    "citation_existence_definition": "Programmatic check that every [DOC:], [SQL:], [LOG:], [EMAIL:], [SLACK:] tag references an existing page/table/pk/line/record in mwi_dataset (does not verify semantic entailment; RAGAS Faithfulness measures claim-to-context entailment)."
+  },
   "pipelines": {
-    "baseline_vanilla_dense": {
-      "faithfulness": 0.8905,
-      "answer_relevancy": 0.5277,
-      "context_precision": 0.4802,
-      "context_recall": 0.5938,
-      "answer_correctness": 0.7446,
-      "avg_citation_validity": 0.5938,
-      "avg_latency_sec": 5.32
+    "1_vanilla_dense": {
+      "overall": {
+        "n": 16,
+        "faithfulness": 0.9563,
+        "answer_relevancy": 0.3927,
+        "context_precision": 0.4062,
+        "context_recall": 0.5312,
+        "answer_correctness": 0.5935,
+        "citation_existence_validity": 0.5312,
+        "in_context_citation_rate": 0.5312,
+        "avg_latency_sec": 2.865,
+        "latency_std_sec": 2.161
+      },
+      "unstructured_only": {
+        "n": 7,
+        "faithfulness": 0.9286,
+        "answer_relevancy": 0.5397,
+        "context_precision": 0.6905,
+        "context_recall": 0.9286,
+        "answer_correctness": 0.8559,
+        "citation_existence_validity": 0.7857,
+        "in_context_citation_rate": 0.7857,
+        "avg_latency_sec": 4.1,
+        "latency_std_sec": 2.889
+      },
+      "structured_and_multihop": {
+        "n": 9,
+        "faithfulness": 0.9778,
+        "answer_relevancy": 0.2783,
+        "context_precision": 0.1852,
+        "context_recall": 0.2222,
+        "answer_correctness": 0.3895,
+        "citation_existence_validity": 0.3333,
+        "in_context_citation_rate": 0.3333,
+        "avg_latency_sec": 2.538,
+        "latency_std_sec": 1.298
+      }
     },
-    "advanced_hybrid_fusion_rerank": {
-      "faithfulness": 0.8756,
-      "answer_relevancy": 0.4076,
-      "context_precision": 0.5937,
-      "context_recall": 0.5833,
-      "answer_correctness": 0.496,
-      "avg_citation_validity": 0.4375,
-      "avg_latency_sec": 8.009
+    "2_hybrid_bm25_dense": {
+      "overall": {
+        "n": 16,
+        "faithfulness": 0.9667,
+        "answer_relevancy": 0.4523,
+        "context_precision": 0.5937,
+        "context_recall": 0.5,
+        "answer_correctness": 0.6281,
+        "citation_existence_validity": 0.6562,
+        "in_context_citation_rate": 0.6562,
+        "avg_latency_sec": 1.637,
+        "latency_std_sec": 0.776
+      },
+      "unstructured_only": {
+        "n": 7,
+        "faithfulness": 0.9167,
+        "answer_relevancy": 0.6595,
+        "context_precision": 0.9762,
+        "context_recall": 0.9286,
+        "answer_correctness": 0.8482,
+        "citation_existence_validity": 0.7857,
+        "in_context_citation_rate": 0.7857,
+        "avg_latency_sec": 2.251,
+        "latency_std_sec": 0.395
+      },
+      "structured_and_multihop": {
+        "n": 9,
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.2911,
+        "context_precision": 0.2963,
+        "context_recall": 0.1667,
+        "answer_correctness": 0.4569,
+        "citation_existence_validity": 0.5556,
+        "in_context_citation_rate": 0.5556,
+        "avg_latency_sec": 1.869,
+        "latency_std_sec": 0.505
+      }
     },
-    "full_agentic_multi_source_rag": {
-      "faithfulness": 0.9111,
-      "answer_relevancy": 0.8387,
-      "context_precision": 0.6875,
-      "context_recall": 0.776,
-      "answer_correctness": 0.8179,
-      "avg_citation_validity": 1.0,
-      "avg_latency_sec": 6.85
+    "3_advanced_fusion_hyde_rerank": {
+      "overall": {
+        "n": 16,
+        "faithfulness": 0.9833,
+        "answer_relevancy": 0.5373,
+        "context_precision": 0.6146,
+        "context_recall": 0.6042,
+        "answer_correctness": 0.693,
+        "citation_existence_validity": 0.5,
+        "in_context_citation_rate": 0.5,
+        "avg_latency_sec": 3.959,
+        "latency_std_sec": 2.489
+      },
+      "unstructured_only": {
+        "n": 7,
+        "faithfulness": 0.9583,
+        "answer_relevancy": 0.6605,
+        "context_precision": 0.9048,
+        "context_recall": 0.8333,
+        "answer_correctness": 0.8467,
+        "citation_existence_validity": 0.4286,
+        "in_context_citation_rate": 0.4286,
+        "avg_latency_sec": 3.202,
+        "latency_std_sec": 2.046
+      },
+      "structured_and_multihop": {
+        "n": 9,
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.4415,
+        "context_precision": 0.3889,
+        "context_recall": 0.4259,
+        "answer_correctness": 0.5735,
+        "citation_existence_validity": 0.5556,
+        "in_context_citation_rate": 0.5556,
+        "avg_latency_sec": 6.224,
+        "latency_std_sec": 0.757
+      }
+    },
+    "4_full_agentic_multi_source": {
+      "overall": {
+        "n": 16,
+        "faithfulness": 0.95,
+        "answer_relevancy": 0.8197,
+        "context_precision": 0.6146,
+        "context_recall": 0.901,
+        "answer_correctness": 0.7962,
+        "citation_existence_validity": 1.0,
+        "in_context_citation_rate": 1.0,
+        "avg_latency_sec": 5.435,
+        "latency_std_sec": 2.781
+      },
+      "unstructured_only": {
+        "n": 7,
+        "faithfulness": 0.9167,
+        "answer_relevancy": 0.7388,
+        "context_precision": 0.8333,
+        "context_recall": 0.9524,
+        "answer_correctness": 0.7821,
+        "citation_existence_validity": 1.0,
+        "in_context_citation_rate": 1.0,
+        "avg_latency_sec": 6.004,
+        "latency_std_sec": 3.854
+      },
+      "structured_and_multihop": {
+        "n": 9,
+        "faithfulness": 0.9722,
+        "answer_relevancy": 0.8827,
+        "context_precision": 0.4444,
+        "context_recall": 0.8611,
+        "answer_correctness": 0.8071,
+        "citation_existence_validity": 1.0,
+        "in_context_citation_rate": 1.0,
+        "avg_latency_sec": 3.547,
+        "latency_std_sec": 0.586
+      }
     }
   },
   "embedding_comparison": [
@@ -35,7 +169,7 @@
       "provider": "openai",
       "model_name": "text-embedding-3-small",
       "dimension": 1536,
-      "latency_ms": 5363.75,
+      "latency_ms": 1082.21,
       "relevant_cosine": 0.7126,
       "irrelevant_cosine": 0.0692,
       "separation_margin": 0.6434
@@ -45,17 +179,17 @@
       "provider": "openai",
       "model_name": "text-embedding-3-small",
       "dimension": 512,
-      "latency_ms": 8240.5,
+      "latency_ms": 1056.03,
       "relevant_cosine": 0.74,
-      "irrelevant_cosine": 0.1228,
-      "separation_margin": 0.6172
+      "irrelevant_cosine": 0.1226,
+      "separation_margin": 0.6174
     },
     {
       "label": "HuggingFace BAAI/bge-small-en-v1.5 (384d)",
       "provider": "huggingface",
       "model_name": "BAAI/bge-small-en-v1.5",
       "dimension": 384,
-      "latency_ms": 373.24,
+      "latency_ms": 150.1,
       "relevant_cosine": 0.8681,
       "irrelevant_cosine": 0.4072,
       "separation_margin": 0.4609

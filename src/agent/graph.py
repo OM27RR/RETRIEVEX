@@ -84,14 +84,14 @@ def build_agent_tools(
         """
         out = retriever.retrieve(
             query=query,
-            top_n=2,
+            top_n=3,
             use_self_query=True,
             use_rag_fusion=True,
             use_hyde=True,
             use_parent_docs=True,
             use_reranker=True,
-            rerank_min_score=0.05,
-            rerank_relative_threshold=0.40,
+            rerank_min_score=0.02,
+            rerank_relative_threshold=0.25,
         )
         docs = out["documents"]
         if not docs:
