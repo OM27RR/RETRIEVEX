@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -237,8 +238,19 @@ html, body, [data-testid="stAppViewContainer"] {
 
 
 @st.cache_resource
-def load_agent():
+def load_agent(api_key_override: str = ""):
+    if api_key_override:
+        os.environ["OPENAI_API_KEY"] = api_key_override
+    else:
+        try:
+            if "OPENAI_API_KEY" in st.secrets and not os.environ.get("OPENAI_API_KEY"):
+                os.environ["OPENAI_API_KEY"] = str(st.secrets["OPENAI_API_KEY"])
+        except Exception:
+            pass
+
     settings = get_settings()
+    if not settings.openai_api_key:
+        return None, settings
     return build_guarded_pipeline(settings), settings
 
 
@@ -557,16 +569,38 @@ def render_chat_view(agent: Any) -> None:
 def main() -> None:
     st.markdown(CHATGPT_CSS, unsafe_allow_html=True)
     _init_session_state()
-    agent, settings = load_agent()
+
+    manual_key = st.session_state.get("manual_openai_key", "")
+    with st.spinner("Initializing RETRIEVEX (loading MWI dataset & vector index)..."):
+        agent, settings = load_agent(manual_key)
+
     render_sidebar()
 
     view = st.session_state["active_view"]
-    if view == "chat":
-        render_chat_view(agent)
-    elif view == "eval":
+    if view == "eval":
         render_eval_view(settings.project_root)
-    else:
+        return
+    if view == "arch":
         render_architecture_view()
+        return
+
+    if agent is None:
+        st.markdown(
+            """
+            <div class="hero-wrap">
+                <div class="hero-title">RETRIEVEX • Setup Required</div>
+                <div class="hero-sub">Add <code>OPENAI_API_KEY</code> in Streamlit Secrets (or paste it below for this session) to start investigating.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        key_input = st.text_input("OpenAI API Key", type="password", placeholder="sk-...")
+        if st.button("Connect OpenAI Key", type="primary") and key_input.strip():
+            st.session_state["manual_openai_key"] = key_input.strip()
+            st.rerun()
+        return
+
+    render_chat_view(agent)
 
 
 if __name__ == "__main__":
