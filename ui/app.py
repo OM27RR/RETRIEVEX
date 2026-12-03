@@ -50,10 +50,28 @@ def render_eval_tab(project_root: Path) -> None:
         return
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    meta = report.get("eval_metadata", {})
+    if meta:
+        st.caption(
+            f"Eval Set: n={meta.get('dataset_size', report.get('dataset_size', 0))} "
+            f"({meta.get('unstructured_only_count', '?')} unstructured, "
+            f"{meta.get('structured_and_multihop_count', '?')} structured/multi-hop) • "
+            f"Generator: {meta.get('generator_model', 'gpt-4o-mini')} • "
+            f"RAGAS Judge: {meta.get('judge_model', 'gpt-4o-mini')}"
+        )
+
     pipelines = report.get("pipelines", {})
+    subset = st.radio(
+        "Evaluation Subset",
+        options=["overall", "unstructured_only", "structured_and_multihop"],
+        horizontal=True,
+    )
 
     rows = []
-    for name, metrics in pipelines.items():
+    table_data = {}
+    for name, payload in pipelines.items():
+        metrics = payload.get(subset, payload) if isinstance(payload, dict) and subset in payload else payload
+        table_data[name] = metrics
         for metric_name, val in metrics.items():
             if metric_name in {
                 "faithfulness",
@@ -73,11 +91,11 @@ def render_eval_tab(project_root: Path) -> None:
             color="Pipeline",
             barmode="group",
             range_y=[0, 1.05],
-            title=f"RAGAS Ablation Comparison (n={report.get('dataset_size', 0)} multi-source queries)",
+            title=f"4-Stage RAGAS Ablation ({subset})",
         )
         st.plotly_chart(fig, use_container_width=True)
 
-        summary_df = pd.DataFrame(pipelines).T
+        summary_df = pd.DataFrame(table_data).T
         st.markdown("**Pipeline Summary Table**")
         st.dataframe(summary_df, use_container_width=True)
 

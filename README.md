@@ -14,40 +14,58 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 9. `feat/ragas-evaluation` — RAGAS ablation benchmark (`eval/run_eval.py`) & OpenAI vs. Open-Source embedding comparison
 10. `feat/streamlit-ui` — Interactive Investigation Chat + Agent Tool Trace + Guardrail & RAGAS Dashboard (`ui/app.py`)
 11. `feat/eval-and-citation-refinements` — Clean tool-evidence extraction for RAGAS, aggregate citation verification, and 16-query golden benchmark
-12. `feat/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking with relative score cutoff, and single-JOIN SQL optimization
-13. `feat/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, mandatory unstructured cross-verification fallback on empty/audit SQL queries, and `bypass_n=True` fix for RAGAS 3-generation `AnswerRelevancy`
+12. `feat/precision-and-latency-optimization` — Single-call `QueryPlan`, deterministic file/ID filter fast-path, batched query embeddings, child-first cross-encoder reranking, and single-JOIN SQL optimization
+13. `feat/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, unstructured cross-verification fallback (`CR-208`/`PAY-8801`), and RAGAS `bypass_n=True` fix
+14. `feat/clean-ablation-and-eval-rigor` — De-confounded 4-stage incremental ablation (`Overall`, `Unstructured-Only`, and `Structured/Multi-Hop` subsets), in-context citation tracking, and latency spread (`mean ± std`)
 
 ---
 
 ## Measured Benchmark Results (`eval/sample_benchmark_report.json`)
 
-Evaluated across **`n = 16` verified multi-source queries** spanning PDFs, Markdown docs, emails, attachments, Slack threads, SQLite tables, raw/CSV/JSON logs, and multi-hop joins using **RAGAS** (`gpt-4o-mini` judge + `text-embedding-3-small`):
+### Evaluation Methodology & Transparency
+* **Dataset Size:** `n = 16` curated ground-truth queries (`7` unstructured-only queries across PDFs/Markdown/emails/Slack; `9` structured SQLite, DuckDB log, and multi-hop queries). Because `n = 16` is a small evaluation set (`1/16 = 0.0625`), small differences (`≤ 0.04`) are within sample noise.
+* **Generator & Judge:** Both answer generation (`temperature = 0.0`) and RAGAS evaluation (`gpt-4o-mini` judge via `LangchainLLMWrapper(..., bypass_n=True)` + `text-embedding-3-small`) use **`gpt-4o-mini`** *(note: same-model judge bias is a known limitation)*.
+* **What Citation Metrics Measure:**
+  * `Citation Existence` verifies programmatically that every `[DOC:]`, `[SQL:]`, `[LOG:]`, `[EMAIL:]`, `[SLACK:]` tag references a real page, table/PK, log line, or record in `mwi_dataset`.
+  * `In-Context Citation` verifies that the cited tag actually appeared in the retrieved tool outputs for that turn.
+  * Semantic claim-to-evidence entailment is measured separately by **RAGAS Faithfulness**.
 
-### 1. Pipeline Ablation (Baseline vs. Advanced Unstructured vs. Full Agentic RAG)
+### 1. Overall 4-Stage Incremental Ablation (`n = 16`)
 
-| Pipeline Variant | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Validity | Avg Latency (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline:** Vanilla Dense Vector RAG | 0.8905 | 0.5277 | 0.4802 | 0.5938 | 0.7446 | 0.5938 | 5.320 |
-| **Advanced Unstructured:** Hybrid + RAG-Fusion + HyDE + Child-First Rerank | 0.8756 | 0.4076 | 0.5937 | 0.5833 | 0.4960 | 0.4375 | 8.009 |
-| **Full System:** Agentic Multi-Source RAG + SQL/Log Tools + Guardrails | **0.9111** | **0.8387** | **0.6875** | **0.7760** | **0.8179** | **1.0000** | 6.850* |
+| Stage | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Existence | In-Context Citation | Avg Latency (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1. Vanilla Dense** (`k=3`) | 0.9563 | 0.3927 | 0.4062 | 0.5312 | 0.5935 | 0.5312 | 0.5312 | 2.865 ± 2.161 |
+| **2. + Hybrid BM25** (Dense + BM25 RRF, `k=3`) | 0.9667 | 0.4523 | 0.5937 | 0.5000 | 0.6281 | 0.6562 | 0.6562 | 1.637 ± 0.776 |
+| **3. + Fusion, HyDE, Self-Query, Parent-Doc & Rerank** (`top_n=3`) | 0.9833 | 0.5373 | 0.6146 | 0.6042 | 0.6930 | 0.5000 | 0.5000 | 3.959 ± 2.489 |
+| **4. + Agentic Routing, SQL/Log Tools & Guardrails** | 0.9500 | **0.8197** | 0.6146 | **0.9010** | **0.7962** | **1.0000** | **1.0000** | 5.435 ± 2.781 |
 
-*\*Note: End-to-end latency reflects live OpenAI API round-trip time during evaluation (`4.098s` measured with TinyBERT reranker under normal API RTT; OpenAI embedding calls averaged `5.36s` during this peak window vs `373ms` for local HuggingFace embeddings).*
+### 2. De-Confounded Breakdown: Unstructured-Only (`n = 7`) vs. Structured/Multi-Hop (`n = 9`)
 
-**Key Improvements over Baseline:**
-* **Faithfulness:** `0.8905` → **`0.9111`**
-* **Answer Relevancy:** `0.5277` → **`0.8387`** (+58.9%)
-* **Context Precision:** `0.4802` → **`0.6875`** (+43.2%)
-* **Context Recall:** `0.5938` → **`0.7760`** (+30.7%)
-* **Answer Correctness:** `0.7446` → **`0.8179`** (+9.8%)
-* **Programmatic Citation Validity:** `0.5938` → **`1.0000`** (**100% verified citations across all 16 queries**)
+Separating queries that require SQLite/DuckDB tools from unstructured-only queries isolates retrieval quality from tool access:
 
-### 2. Embedding Model Comparison (Proprietary vs. Open-Source & Dimensionality)
+| Stage | Subset | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Citation Existence | Avg Latency (s) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1. Vanilla Dense** | `unstructured_only` (`n=7`) | 0.9286 | 0.5397 | 0.6905 | 0.9286 | 0.8559 | 0.7857 | 4.100 ± 2.889 |
+| **2. + Hybrid BM25** | `unstructured_only` (`n=7`) | 0.9167 | 0.6595 | **0.9762** | 0.9286 | 0.8482 | 0.7857 | **2.251 ± 0.395** |
+| **3. + Fusion/HyDE/Rerank** | `unstructured_only` (`n=7`) | 0.9583 | 0.6605 | 0.9048 | 0.8333 | 0.8467 | 0.4286 | 3.202 ± 2.046 |
+| **4. Full Agentic System** | `unstructured_only` (`n=7`) | 0.9167 | **0.7388** | 0.8333 | **0.9524** | 0.7821 | **1.0000** | 6.004 ± 3.854 |
+| **1. Vanilla Dense** | `structured_and_multihop` (`n=9`) | 0.9778 | 0.2783 | 0.1852 | 0.2222 | 0.3895 | 0.3333 | 2.538 ± 1.298 |
+| **2. + Hybrid BM25** | `structured_and_multihop` (`n=9`) | 1.0000 | 0.2911 | 0.2963 | 0.1667 | 0.4569 | 0.5556 | 1.869 ± 0.505 |
+| **3. + Fusion/HyDE/Rerank** | `structured_and_multihop` (`n=9`) | 1.0000 | 0.4415 | 0.3889 | 0.4259 | 0.5735 | 0.5556 | 6.224 ± 0.757 |
+| **4. Full Agentic System** | `structured_and_multihop` (`n=9`) | 0.9722 | **0.8827** | **0.4444** | **0.8611** | **0.8071** | **1.0000** | 3.547 ± 0.586 |
+
+**Key Ablation Insights:**
+* **On unstructured queries (`n=7`), Stage 2 (`+ Hybrid BM25`) is the sweet spot**—raising Context Precision from `0.6905` → `0.9762` and Answer Relevancy from `0.5397` → `0.6595` while cutting latency (`2.251s`). Adding Stage 3 (`RAG-Fusion + HyDE + Rerank`) improves overall recall on harder/ambiguous phrasing (`0.5000 → 0.6042` overall) at a small precision/recall trade-off (`0.9762 → 0.9048` / `0.9286 → 0.8333` on `n=7`) when relative-score pruning drops a secondary page.
+* **On structured SQL/log & multi-hop queries (`n=9`), unstructured retrieval alone fails** (`0.3895–0.5735` Answer Correctness), whereas **Stage 4 (LangGraph Agent + SQLite + DuckDB)** lifts Answer Correctness to **`0.8071`**, Context Recall to **`0.8611`**, and Answer Relevancy to **`0.8827`** in **`3.547s ± 0.586s`**.
+* **Latency:** `avg_latency_sec` combines all 16 full pipeline runs plus a second timing pass on the 7 unstructured queries (`n = 23` observations per stage). Overall Stage 4 latency (`5.435s ± 2.781s`) reflects OpenAI API RTT variance (`1.08s` per embedding call during this run).
+
+### 3. Embedding Model Comparison (Proprietary vs. Open-Source & Dimensionality)
 
 | Model | Provider | Dimension | Latency (ms) | Relevant Cosine | Irrelevant Cosine | Separation Margin |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `text-embedding-3-small` | OpenAI | 1536 | 5363.75 | 0.7126 | 0.0692 | **0.6434** |
-| `text-embedding-3-small` (Matryoshka) | OpenAI | 512 | 8240.50 | 0.7400 | 0.1228 | 0.6172 |
-| `BAAI/bge-small-en-v1.5` | HuggingFace (Local) | 384 | **373.24** | 0.8681 | 0.4072 | 0.4609 |
+| `text-embedding-3-small` | OpenAI | 1536 | 1082.21 | 0.7126 | 0.0692 | **0.6434** |
+| `text-embedding-3-small` (Matryoshka) | OpenAI | 512 | 1056.03 | 0.7400 | 0.1226 | 0.6174 |
+| `BAAI/bge-small-en-v1.5` | HuggingFace (Local) | 384 | **150.10** | 0.8681 | 0.4072 | 0.4609 |
 
 ---
 
@@ -65,7 +83,7 @@ python scripts/build_index.py
 # Run full test suite
 pytest tests -v
 
-# Re-run RAGAS benchmark
+# Re-run 4-stage RAGAS ablation benchmark
 python eval/run_eval.py
 
 # Launch Streamlit dashboard
