@@ -59,18 +59,18 @@ html, body, [data-testid="stAppViewContainer"] {
 [data-testid="stSidebar"] .stButton > button {
     background-color: transparent;
     color: #ececec;
-    border: 1px solid transparent;
+    border: 1px solid transparent !important;
     border-radius: 10px;
     text-align: left;
     justify-content: flex-start;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.9rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.88rem;
     font-weight: 400;
     transition: background-color 0.15s ease;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
     background-color: #262626;
-    border-color: #303030;
+    border-color: #303030 !important;
 }
 
 /* Top header bar inside main pane */
@@ -254,10 +254,36 @@ def _init_session_state() -> None:
 
 
 def _create_new_chat() -> None:
+    convos = st.session_state["conversations"]
+    for cid, cdata in convos.items():
+        if not cdata["messages"] and cdata["title"] == "New investigation":
+            st.session_state["active_chat_id"] = cid
+            st.session_state["active_view"] = "chat"
+            return
     new_id = str(uuid.uuid4())[:8]
-    st.session_state["conversations"][new_id] = {
+    convos[new_id] = {
         "title": "New investigation",
         "messages": [],
+    }
+    st.session_state["active_chat_id"] = new_id
+    st.session_state["active_view"] = "chat"
+
+
+def _delete_chat(cid: str) -> None:
+    convos = st.session_state["conversations"]
+    convos.pop(cid, None)
+    if not convos:
+        new_id = str(uuid.uuid4())[:8]
+        convos[new_id] = {"title": "New investigation", "messages": []}
+        st.session_state["active_chat_id"] = new_id
+    elif st.session_state["active_chat_id"] == cid:
+        st.session_state["active_chat_id"] = list(convos.keys())[-1]
+
+
+def _clear_all_chats() -> None:
+    new_id = str(uuid.uuid4())[:8]
+    st.session_state["conversations"] = {
+        new_id: {"title": "New investigation", "messages": []}
     }
     st.session_state["active_chat_id"] = new_id
     st.session_state["active_view"] = "chat"
@@ -390,15 +416,29 @@ def render_sidebar() -> None:
             st.session_state["active_view"] = "arch"
             st.rerun()
 
-        st.markdown('<div class="sidebar-section-label">Recents</div>', unsafe_allow_html=True)
-        convos = st.session_state["conversations"]
+        header_col, clear_col = st.columns([3, 2], gap="small", vertical_alignment="center")
+        with header_col:
+            st.markdown('<div class="sidebar-section-label">Recents</div>', unsafe_allow_html=True)
+        with clear_col:
+            convos = st.session_state["conversations"]
+            if len(convos) > 1 or any(c["messages"] for c in convos.values()):
+                if st.button("Clear all", key="btn_clear_all", width="stretch"):
+                    _clear_all_chats()
+                    st.rerun()
+
         for cid in reversed(list(convos.keys())):
             title = convos[cid]["title"]
             prefix = "▸ " if cid == st.session_state["active_chat_id"] and st.session_state["active_view"] == "chat" else ""
-            if st.button(f"{prefix}{title}", key=f"recent_{cid}", width="stretch"):
-                st.session_state["active_chat_id"] = cid
-                st.session_state["active_view"] = "chat"
-                st.rerun()
+            chat_col, del_col = st.columns([5, 1], gap="small", vertical_alignment="center")
+            with chat_col:
+                if st.button(f"{prefix}{title}", key=f"recent_{cid}", width="stretch"):
+                    st.session_state["active_chat_id"] = cid
+                    st.session_state["active_view"] = "chat"
+                    st.rerun()
+            with del_col:
+                if st.button("🗑️", key=f"del_{cid}", help="Delete chat", width="stretch"):
+                    _delete_chat(cid)
+                    st.rerun()
 
         st.markdown(
             """
