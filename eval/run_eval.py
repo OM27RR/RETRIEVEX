@@ -167,10 +167,15 @@ def _score_with_ragas(
         ContextRecall(),
         AnswerCorrectness(),
     ]
+    ragas_llm = ChatOpenAI(
+        model=judge_llm.model_name,
+        temperature=0.01,
+        api_key=judge_llm.openai_api_key,
+    )
     res = evaluate(
         dataset=eval_ds,
         metrics=metrics,
-        llm=LangchainLLMWrapper(judge_llm),
+        llm=LangchainLLMWrapper(ragas_llm, bypass_n=True),
         embeddings=LangchainEmbeddingsWrapper(embeddings),
         run_config=RunConfig(max_workers=4, timeout=90, max_retries=5),
     )

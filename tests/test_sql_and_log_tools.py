@@ -23,11 +23,19 @@ def test_sqlite_tool_on_mwi_db():
     schema = sql_tool.get_schema_summary()
     assert "employees" in schema
     assert "payouts" in schema
+    assert "kyc_status=['PENDING', 'REJECTED', 'VERIFIED']" in schema
+    assert "tier=['Affiliate', 'Partner', 'Standard']" in schema
 
-    res = sql_tool.run_query("SELECT emp_id, name, department FROM employees WHERE emp_id = 'EMP-001'")
+    res = sql_tool.run_query("SELECT emp_id, name, department FROM employees WHERE UPPER(emp_id) = 'EMP-001'")
     assert res["row_count"] == 1
     assert res["rows"][0]["name"] == "Siddharth Kapoor"
     assert "[SQL: employees:EMP-001]" in res["citations"]
+
+    case_insens = sql_tool.run_query(
+        "SELECT creator_id, tier, kyc_status FROM creators WHERE UPPER(tier) = 'PARTNER' AND UPPER(kyc_status) != 'VERIFIED'"
+    )
+    assert case_insens["row_count"] >= 1
+    assert any(r["creator_id"] == "CR-208" for r in case_insens["rows"])
 
 
 def test_log_tool_line_search_and_duckdb():
