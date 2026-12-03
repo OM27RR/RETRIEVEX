@@ -18,6 +18,7 @@ An **Agentic Multi-Source RAG** investigation system built for the **Media Wave 
 13. `feat/sql-enum-crossverify-and-ragas-fix` — Schema enum value injection, case-insensitive `UPPER()/LOWER()` SQL enforcement, unstructured cross-verification fallback (`CR-208`/`PAY-8801`), and RAGAS `bypass_n=True` fix
 14. `feat/clean-ablation-and-eval-rigor` — De-confounded 4-stage incremental ablation (`Overall`, `Unstructured-Only`, and `Structured/Multi-Hop` subsets), in-context citation tracking, and latency spread (`mean ± std`)
 15. `feat/sql-relaxation-and-reconciliation` — Schema date-range injection (`2026-07-01..2026-11-25`), SQL over-constrained filter relaxation hints, `keyword_search_records` exact BM25 tool, and two-way cross-source reconciliation (resolving `CR-208` / `PAY-8801` end-to-end)
+16. `feat/chatgpt-style-ui` — ChatGPT-inspired dark interface (`#212121` canvas, `#171717` sidebar with `+ New chat` & `Recents` history, right-aligned user pills, centered reading column, starter cards, and integrated RAGAS/Guardrail views)
 
 ---
 
