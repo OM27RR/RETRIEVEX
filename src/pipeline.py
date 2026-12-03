@@ -8,7 +8,7 @@ import subprocess
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from langchain_openai import ChatOpenAI
 
@@ -67,8 +67,8 @@ def ensure_dataset(dataset_dir: Path) -> Path:
     return dataset_dir
 
 
-def build_rag_pipeline(settings: Optional[Settings] = None) -> MWIAgenticOrchestrator:
-    """Initialize the full Agentic Multi-Source RAG system from persisted or fresh index."""
+def build_shared_resources(settings: Optional[Settings] = None) -> Dict[str, Any]:
+    """Load dataset, splitters, BM25, FlashRank, SQLite, and log tools once (no API key needed)."""
     cfg = settings or get_settings()
     dataset_dir = ensure_dataset(cfg.resolved_dataset_dir())
 
@@ -89,43 +89,65 @@ def build_rag_pipeline(settings: Optional[Settings] = None) -> MWIAgenticOrchest
     else:
         save_parent_store(parent_store, parent_path)
 
+    return {
+        "dataset_dir": dataset_dir,
+        "child_chunks": child_chunks,
+        "parent_store": parent_store,
+        "bm25": MWIBM25Retriever(child_chunks),
+        "reranker": CrossEncoderReranker(),
+        "sql_tool": MWISQLTool(dataset_dir / "database" / "mwi_enterprise.db"),
+        "log_tool": MWILogSearchTool(dataset_dir / "logs"),
+    }
+
+
+def build_session_guarded_pipeline(
+    api_key: str,
+    shared: Optional[Dict[str, Any]] = None,
+    settings: Optional[Settings] = None,
+) -> GuardedAgentPipeline:
+    """Build an isolated per-session GuardedAgentPipeline bound to the visitor's OpenAI API key."""
+    cfg = (settings or get_settings()).model_copy(update={"openai_api_key": api_key})
+    res = shared or build_shared_resources(cfg)
+
     embeddings = get_embedding_model(settings=cfg)
     vectorstore = MWIVectorStore(
         embedding_function=embeddings,
         persist_directory=cfg.resolved_chroma_dir(),
     )
     if vectorstore.count() == 0:
-        vectorstore.add_documents(child_chunks)
+        vectorstore.add_documents(res["child_chunks"])
 
     base_vec = BaseVectorRetrievers(vectorstore)
-    bm25 = MWIBM25Retriever(child_chunks)
-    hybrid = HybridEnsembleRetriever(base_vec, bm25, dense_weight=0.5, bm25_weight=0.5)
+    hybrid = HybridEnsembleRetriever(base_vec, res["bm25"], dense_weight=0.5, bm25_weight=0.5)
 
     llm = ChatOpenAI(
         model=cfg.openai_llm_model,
         temperature=0.0,
-        api_key=cfg.openai_api_key,
+        api_key=api_key,
     )
     advanced_retriever = AdvancedMWIRetriever(
         hybrid_retriever=hybrid,
-        parent_store=parent_store,
+        parent_store=res["parent_store"],
         llm=llm,
-        reranker=CrossEncoderReranker(),
+        reranker=res["reranker"],
     )
-
-    sql_tool = MWISQLTool(dataset_dir / "database" / "mwi_enterprise.db")
-    log_tool = MWILogSearchTool(dataset_dir / "logs")
-
-    return MWIAgenticOrchestrator(
+    orchestrator = MWIAgenticOrchestrator(
         llm=llm,
         retriever=advanced_retriever,
-        sql_tool=sql_tool,
-        log_tool=log_tool,
+        sql_tool=res["sql_tool"],
+        log_tool=res["log_tool"],
     )
+    return GuardedAgentPipeline(orchestrator=orchestrator, dataset_dir=res["dataset_dir"])
+
+
+def build_rag_pipeline(settings: Optional[Settings] = None) -> MWIAgenticOrchestrator:
+    """Initialize the full Agentic Multi-Source RAG system from persisted or fresh index."""
+    cfg = settings or get_settings()
+    guarded = build_session_guarded_pipeline(api_key=cfg.openai_api_key, settings=cfg)
+    return guarded.orchestrator
 
 
 def build_guarded_pipeline(settings: Optional[Settings] = None) -> GuardedAgentPipeline:
     """Build the full Agentic Multi-Source RAG system wrapped with input/output guardrails."""
     cfg = settings or get_settings()
-    orchestrator = build_rag_pipeline(cfg)
-    return GuardedAgentPipeline(orchestrator=orchestrator, dataset_dir=cfg.resolved_dataset_dir())
+    return build_session_guarded_pipeline(api_key=cfg.openai_api_key, settings=cfg)

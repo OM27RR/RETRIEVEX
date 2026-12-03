@@ -17,7 +17,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config import get_settings
-from src.pipeline import build_guarded_pipeline
+from src.pipeline import build_session_guarded_pipeline, build_shared_resources
 
 
 st.set_page_config(
@@ -238,20 +238,20 @@ html, body, [data-testid="stAppViewContainer"] {
 
 
 @st.cache_resource
-def load_agent(api_key_override: str = ""):
-    if api_key_override:
-        os.environ["OPENAI_API_KEY"] = api_key_override
-    else:
-        try:
-            if "OPENAI_API_KEY" in st.secrets and not os.environ.get("OPENAI_API_KEY"):
-                os.environ["OPENAI_API_KEY"] = str(st.secrets["OPENAI_API_KEY"])
-        except Exception:
-            pass
-
+def load_shared_resources():
     settings = get_settings()
-    if not settings.openai_api_key:
-        return None, settings
-    return build_guarded_pipeline(settings), settings
+    return build_shared_resources(settings), settings
+
+
+def get_session_agent(api_key: str, shared: Dict[str, Any], settings: Any):
+    cached_key = st.session_state.get("_agent_api_key", "")
+    cached_agent = st.session_state.get("_session_agent")
+    if cached_agent is not None and cached_key == api_key:
+        return cached_agent
+    agent = build_session_guarded_pipeline(api_key=api_key, shared=shared, settings=settings)
+    st.session_state["_session_agent"] = agent
+    st.session_state["_agent_api_key"] = api_key
+    return agent
 
 
 def _init_session_state() -> None:
@@ -452,20 +452,28 @@ def render_sidebar() -> None:
                     _delete_chat(cid)
                     st.rerun()
 
+        has_key = bool(st.session_state.get("manual_openai_key", "").strip())
+        key_status = "OpenAI Key Connected (Session)" if has_key else "Waiting for OpenAI Key"
         st.markdown(
-            """
+            f"""
             <div class="sidebar-profile">
                 <div style="display:flex;align-items:center;">
                     <span class="profile-avatar">MWI</span>
                     <div>
                         <div style="font-size:0.84rem;font-weight:600;color:#ececec;">MWI Investigator</div>
-                        <div style="font-size:0.72rem;color:#9ca3af;">Agentic RAG • Active</div>
+                        <div style="font-size:0.72rem;color:#9ca3af;">{key_status}</div>
                     </div>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+        if has_key:
+            if st.button("🔑 Change / Disconnect Key", key="btn_reset_key", width="stretch"):
+                st.session_state.pop("manual_openai_key", None)
+                st.session_state.pop("_session_agent", None)
+                st.session_state.pop("_agent_api_key", None)
+                st.rerun()
 
 
 def render_message(msg: Dict[str, Any]) -> None:
@@ -570,9 +578,8 @@ def main() -> None:
     st.markdown(CHATGPT_CSS, unsafe_allow_html=True)
     _init_session_state()
 
-    manual_key = st.session_state.get("manual_openai_key", "")
     with st.spinner("Initializing RETRIEVEX (loading MWI dataset & vector index)..."):
-        agent, settings = load_agent(manual_key)
+        shared, settings = load_shared_resources()
 
     render_sidebar()
 
@@ -584,21 +591,31 @@ def main() -> None:
         render_architecture_view()
         return
 
-    if agent is None:
+    manual_key = st.session_state.get("manual_openai_key", "").strip()
+    if not manual_key:
         st.markdown(
             """
             <div class="hero-wrap">
-                <div class="hero-title">RETRIEVEX • Setup Required</div>
-                <div class="hero-sub">Add <code>OPENAI_API_KEY</code> in Streamlit Secrets (or paste it below for this session) to start investigating.</div>
+                <div class="hero-title">RETRIEVEX • Enter Your OpenAI API Key</div>
+                <div class="hero-sub">Enter your session OpenAI API key below to start investigating MWI records. Your key stays in your active browser session only.</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        key_input = st.text_input("OpenAI API Key", type="password", placeholder="sk-...")
-        if st.button("Connect OpenAI Key", type="primary") and key_input.strip():
-            st.session_state["manual_openai_key"] = key_input.strip()
-            st.rerun()
+        with st.form("openai_key_form", clear_on_submit=True):
+            key_input = st.text_input("OpenAI API Key", type="password", placeholder="sk-...")
+            submitted = st.form_submit_button("Connect OpenAI Key", type="primary")
+        if submitted:
+            cleaned = key_input.strip()
+            if cleaned.startswith("sk-"):
+                st.session_state["manual_openai_key"] = cleaned
+                st.rerun()
+            else:
+                st.error("Please enter a valid OpenAI API key starting with `sk-`.")
         return
+
+    with st.spinner("Connecting session LLM & agent orchestrator..."):
+        agent = get_session_agent(manual_key, shared, settings)
 
     render_chat_view(agent)
 
