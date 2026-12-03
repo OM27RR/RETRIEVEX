@@ -9,6 +9,7 @@ from langchain_openai import ChatOpenAI
 from src.agent.graph import MWIAgenticOrchestrator
 from src.config import Settings, get_settings
 from src.embeddings import get_embedding_model
+from src.guardrails.pipeline_guard import GuardedAgentPipeline
 from src.loaders import MWIDocumentLoader
 from src.retrievers.advanced import AdvancedMWIRetriever
 from src.retrievers.base import BaseVectorRetrievers, HybridEnsembleRetriever, MWIBM25Retriever
@@ -74,3 +75,10 @@ def build_rag_pipeline(settings: Optional[Settings] = None) -> MWIAgenticOrchest
         sql_tool=sql_tool,
         log_tool=log_tool,
     )
+
+
+def build_guarded_pipeline(settings: Optional[Settings] = None) -> GuardedAgentPipeline:
+    """Build the full Agentic Multi-Source RAG system wrapped with input/output guardrails."""
+    cfg = settings or get_settings()
+    orchestrator = build_rag_pipeline(cfg)
+    return GuardedAgentPipeline(orchestrator=orchestrator, dataset_dir=cfg.resolved_dataset_dir())
