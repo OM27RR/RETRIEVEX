@@ -6,6 +6,7 @@ from src.retrievers.advanced import (
     AdvancedMWIRetriever,
     SelfQueryMetadata,
     build_chroma_filter,
+    extract_deterministic_filter,
     reciprocal_rank_fusion,
     should_use_hyde,
 )
@@ -19,6 +20,16 @@ def test_should_use_hyde_gates_exact_ids():
     assert should_use_hyde("What is the policy for partner ad revenue splits?") is True
     assert should_use_hyde("What did EMP-020 access on 10.42.10.36?") is False
     assert should_use_hyde("Check creator CR-112 status") is False
+    assert should_use_hyde("Read MWI_Creator_Monetization_Policy_v4.pdf") is False
+
+
+def test_deterministic_filter_detection():
+    assert extract_deterministic_filter("Check internal_glossary_and_acronyms.md") == {
+        "filename": "internal_glossary_and_acronyms.md"
+    }
+    assert extract_deterministic_filter("Look at EM-0001") == {"email_id": "EM-0001"}
+    assert extract_deterministic_filter("Look at SL-0001") == {"message_id": "SL-0001"}
+    assert extract_deterministic_filter("What is the standard payout policy?") is None
 
 
 def test_build_chroma_filter():

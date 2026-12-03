@@ -92,6 +92,13 @@ class MWISQLTool:
                         citations.append(cit)
                     break
 
+        if not citations:
+            for tbl in re.findall(r"\b(?:FROM|JOIN)\s+([a-zA-Z_][a-zA-Z0-9_]*)", safe_sql, re.IGNORECASE):
+                if tbl in self.PRIMARY_KEYS:
+                    cit = f"[SQL: {tbl}]"
+                    if cit not in citations:
+                        citations.append(cit)
+
         return {
             "sql": safe_sql,
             "row_count": len(dict_rows),

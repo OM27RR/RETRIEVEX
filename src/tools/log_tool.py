@@ -119,6 +119,8 @@ class MWILogSearchTool:
             for r in dict_rows
             if "line_number" in r and r["line_number"] is not None
         ]
+        if not citations and dict_rows:
+            citations = [f"[LOG: {filename}]"]
         return {
             "filename": filename,
             "row_count": len(dict_rows),
