@@ -57,8 +57,11 @@ class MWISQLTool:
         return conn
 
     def get_schema_summary(self) -> str:
-        """Return formatted schema for all tables including primary keys, row counts, and exact enum values."""
-        lines: List[str] = []
+        """Return formatted schema with primary keys, row counts, exact enums, and date ranges."""
+        lines: List[str] = [
+            "Dataset Time Window: 2026-07-01T00:00:00Z to 2026-11-25T23:59:59Z "
+            "(Note: Q3 payouts/settlements may have paid_at timestamps in early October 2026)."
+        ]
         skip_enum_cols = {"emp_id", "creator_id", "email", "name", "handle", "workstation_ip", "reason", "title"}
         with self._connect_ro() as conn:
             cur = conn.cursor()
@@ -75,14 +78,21 @@ class MWISQLTool:
                 pk = self.PRIMARY_KEYS.get(tbl, "rowid")
 
                 enum_parts: List[str] = []
+                date_parts: List[str] = []
                 for r in col_rows:
                     col_name = r["name"]
                     col_type = (r["type"] or "").upper()
-                    if (
+                    if col_name.endswith(("_at", "_date")):
+                        rng = cur.execute(
+                            f"SELECT MIN({col_name}), MAX({col_name}) FROM {tbl} WHERE {col_name} IS NOT NULL"
+                        ).fetchone()
+                        if rng and rng[0]:
+                            date_parts.append(f"{col_name}={rng[0]}..{rng[1]}")
+                    elif (
                         "TEXT" in col_type
                         and col_name != pk
                         and col_name not in skip_enum_cols
-                        and not col_name.endswith(("_id", "_at", "_date"))
+                        and not col_name.endswith("_id")
                     ):
                         distinct = [
                             row[0]
@@ -93,8 +103,13 @@ class MWISQLTool:
                         if 1 <= len(distinct) <= 12:
                             enum_parts.append(f"{col_name}={distinct}")
 
-                enum_str = f" | enums: {', '.join(enum_parts)}" if enum_parts else ""
-                lines.append(f"- {tbl} (rows={count}, pk={pk}): {', '.join(cols)}{enum_str}")
+                extras: List[str] = []
+                if enum_parts:
+                    extras.append(f"enums: {', '.join(enum_parts)}")
+                if date_parts:
+                    extras.append(f"dates: {', '.join(date_parts)}")
+                extra_str = f" | {' | '.join(extras)}" if extras else ""
+                lines.append(f"- {tbl} (rows={count}, pk={pk}): {', '.join(cols)}{extra_str}")
         return "\n".join(lines)
 
     def run_query(self, sql: str, max_rows: int = 100) -> Dict[str, Any]:
