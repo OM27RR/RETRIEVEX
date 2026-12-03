@@ -18,6 +18,50 @@ from src.tools.sql_tool import MWISQLTool
 
 
 _CITATION_RE = re.compile(r"\[(?:DOC|SQL|LOG|EMAIL|SLACK):[^\]]+\]")
+_EVIDENCE_TAG_RE = re.compile(r"</?evidence[^>]*>\s*")
+
+
+def _extract_clean_contexts(tool_name: str, raw_content: str) -> List[str]:
+    """Parse raw JSON tool output into clean evidence strings for RAGAS evaluation."""
+    try:
+        data = json.loads(raw_content)
+    except Exception:
+        return [raw_content[:2000]]
+
+    if not isinstance(data, dict) or data.get("error"):
+        return []
+
+    if tool_name == "search_unstructured_records":
+        contexts: List[str] = []
+        for item in data.get("results", []):
+            ev = _EVIDENCE_TAG_RE.sub("", item.get("evidence", "")).strip()
+            cit = item.get("citation", "")
+            if ev:
+                contexts.append(f"{cit}\n{ev}" if cit else ev)
+        return contexts
+
+    if tool_name == "query_enterprise_sqlite":
+        rows = data.get("rows", [])
+        if not rows:
+            return []
+        cits = ", ".join(data.get("citations", [])[:10])
+        row_text = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows[:20])
+        return [f"SQLite ({data.get('sql', '')}) {cits}\n{row_text}".strip()]
+
+    if tool_name == "search_raw_logs":
+        return [
+            f"{m.get('citation', '')} {m.get('line', '')}".strip()
+            for m in data.get("matches", [])[:15]
+        ]
+
+    if tool_name == "aggregate_log_table":
+        rows = data.get("rows", [])
+        if not rows:
+            return []
+        row_text = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows[:20])
+        return [f"Log table {data.get('filename', '')}:\n{row_text}"]
+
+    return [raw_content[:2000]]
 
 
 class AgentState(MessagesState):
@@ -158,11 +202,12 @@ class MWIAgenticOrchestrator:
             "3. For multi-hop questions, chain tools as needed (e.g. policy doc -> SQLite -> logs -> Slack/email).\n"
             "4. Cite EVERY factual claim using the exact format:\n"
             "   - [DOC: <filename>#p<page>] or [DOC: <filename>]\n"
-            "   - [SQL: <table>:<primary_key>]\n"
-            "   - [LOG: <filename>:<line_number>]\n"
+            "   - [SQL: <table>:<primary_key>] for row lookups, or [SQL: <table>] for table aggregations (COUNT/SUM)\n"
+            "   - [LOG: <filename>:<line_number>] for line matches, or [LOG: <filename>] for log aggregations\n"
             "   - [EMAIL: <email_id>]\n"
             "   - [SLACK: <message_id>]\n"
-            "5. If tools return no supporting evidence, clearly state that evidence is insufficient."
+            "5. Be direct, concise, and factual—do not add conversational closing remarks.\n"
+            "6. If tools return no supporting evidence, clearly state that evidence is insufficient."
         )
 
     def _compile_graph(self):
@@ -212,12 +257,14 @@ class MWIAgenticOrchestrator:
                     tool_trace.append({"tool": tc["name"], "args": tc["args"], "id": tc.get("id")})
             elif isinstance(msg, ToolMessage):
                 content_str = str(msg.content)
-                contexts.append(content_str[:3000])
+                matched_tool = ""
                 for item in reversed(tool_trace):
                     if item.get("id") == msg.tool_call_id and "output_preview" not in item:
                         item["output_preview"] = content_str[:600]
                         item["raw_output"] = content_str
+                        matched_tool = item.get("tool", "")
                         break
+                contexts.extend(_extract_clean_contexts(matched_tool, content_str))
 
         citations = sorted(set(_CITATION_RE.findall(answer)))
         return {

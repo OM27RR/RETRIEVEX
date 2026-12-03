@@ -161,8 +161,10 @@ class CitationVerifierGuardrail:
         return counts
 
     def _verify_sql_pk(self, target: str) -> bool:
-        if ":" not in target or not self._db_path.exists():
+        if not self._db_path.exists():
             return False
+        if ":" not in target:
+            return target.strip() in MWISQLTool.PRIMARY_KEYS
         table, pk_val = target.split(":", 1)
         table = table.strip()
         pk_val = pk_val.strip()
@@ -206,6 +208,8 @@ class CitationVerifierGuardrail:
                         ok = 1 <= ln <= self._log_lines.get(fname.strip(), 0)
                     except ValueError:
                         ok = False
+                else:
+                    ok = target in self._log_lines
             elif kind == "DOC":
                 if "#p" in target:
                     fname, page_str = target.split("#p", 1)

@@ -39,12 +39,60 @@
     "id": "Q7",
     "category": "multi_hop",
     "question": "What is the title, severity, and owner employee ID of incident INC-2026-008 in the database, and what is that owner's full name and department?",
-    "ground_truth": "INC-2026-008 is 'CDN Edge Cache Miss Spike in Mumbai POP' with severity SEV-2, owned by EMP-015."
+    "ground_truth": "INC-2026-008 is 'CDN Edge Cache Miss Spike in Mumbai POP' with severity SEV-2, owned by EMP-015, whose full name is Kabir Deshmukh in the Infrastructure department (On-Call SRE Lead)."
   },
   {
     "id": "Q8",
     "category": "slack_comm",
     "question": "In Slack message SL-0001, who sent the message, in which channel, and what office floor espresso machine did they mention?",
     "ground_truth": "SL-0001 was sent in #general by EMP-011 mentioning the Indiranagar 3rd floor espresso machine."
+  },
+  {
+    "id": "Q9",
+    "category": "sqlite_creators",
+    "question": "How many total creators are in the creators table and how many of them are in the Partner tier?",
+    "ground_truth": "There are 120 total creators in the creators table, of which 31 are in the Partner tier."
+  },
+  {
+    "id": "Q10",
+    "category": "sqlite_payouts",
+    "question": "How many payouts have status PAID and what is their total net_inr amount?",
+    "ground_truth": "There are 233 PAID payouts totaling 16,523,700.0 INR net."
+  },
+  {
+    "id": "Q11",
+    "category": "sqlite_agencies",
+    "question": "What is the name and commission percentage of agency AG-01?",
+    "ground_truth": "Agency AG-01 is Apex Creators Guild with a commission percentage of 12.0%."
+  },
+  {
+    "id": "Q12",
+    "category": "multi_hop",
+    "question": "What is the title, severity, and owner employee ID of incident INC-2026-012, and what is that owner's full name, role, and department?",
+    "ground_truth": "INC-2026-012 is 'Live Chat WebSocket Latency Degradation' with severity SEV-2, owned by EMP-022, whose full name is Vikram Mehta, Release Manager in the Engineering department."
+  },
+  {
+    "id": "Q13",
+    "category": "email_attachment",
+    "question": "In the formal DMCA takedown notice attachment dmca_notice_apex_audio_vortex.txt, what is the Notice Ref, UTC date, and claimant name?",
+    "ground_truth": "The Notice Ref is AAG-DMCA-2026-1022-MWI, dated 2026-10-22T11:15:00Z, from claimant Apex Audio Group (legal@apexaudiogroup.com)."
+  },
+  {
+    "id": "Q14",
+    "category": "markdown_doc",
+    "question": "What is the Document ID, version, and owners of internal_glossary_and_acronyms.md?",
+    "ground_truth": "The Document ID is DOC-REF-028, version v2.4 (effective 2026-10-20), owned by Sneha Kulkarni (EMP-125) and Shubham Joshi (EMP-039)."
+  },
+  {
+    "id": "Q15",
+    "category": "postmortem_pdf",
+    "question": "What is the Document ID, version, and effective date of Incident_Postmortem_2026_008_CDN.pdf?",
+    "ground_truth": "The Document ID is PM-INC-2026-008, version v1.0-final, effective 2026-08-12."
+  },
+  {
+    "id": "Q16",
+    "category": "log_aggregation",
+    "question": "In logs/payment_gateway.csv, how many SUCCESS events and how many FAILED events are recorded?",
+    "ground_truth": "In payment_gateway.csv, there are 9,957 SUCCESS events and 43 FAILED events."
   }
 ]
