@@ -75,22 +75,38 @@ Separating queries that require SQLite/DuckDB tools from unstructured-only queri
 ---
 
 ## Quick Start
+
+> **Prerequisite:** Python **3.10 – 3.12**
+
 ```bash
+# 1. Clone RETRIEVEX and enter the project directory
+git clone https://github.com/OM27RR/RETRIEVEX.git
+cd RETRIEVEX
+
+# 2. Create and activate virtual environment
 python -m venv .venv
-.venv\Scripts\activate   # Windows
+# Windows (CMD):      .venv\Scripts\activate.bat
+# Windows (PowerShell): .venv\Scripts\Activate.ps1
+# macOS / Linux:      source .venv/bin/activate
+
+# 3. Install dependencies
 pip install -r requirements.txt
-cp .env.example .env     # Add your OPENAI_API_KEY
+
+# 4. Configure environment variables (add your OPENAI_API_KEY inside .env)
+copy .env.example .env   # Windows CMD (use `cp .env.example .env` on PowerShell/Linux/Mac)
+
+# 5. Download the MWI enterprise dataset
 git clone https://github.com/Application-Club-MNNIT/mwi_dataset data/mwi_dataset
 
-# Build vector & parent-document index
+# 6. Build ChromaDB vector & parent-document index
 python scripts/build_index.py
 
-# Run full test suite
-pytest tests -v
+# 7. Run full test suite
+python -m pytest tests -v
 
-# Re-run 4-stage RAGAS ablation benchmark
+# 8. (Optional) Re-run 4-stage RAGAS ablation benchmark
 python eval/run_eval.py
 
-# Launch ChatGPT-style Streamlit dashboard
+# 9. Launch ChatGPT-style Streamlit dashboard
 streamlit run ui/app.py
 ```
